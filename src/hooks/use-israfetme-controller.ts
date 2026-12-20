@@ -1,36 +1,38 @@
 // Bu dosyanın iş mantığı, 26A sonrası çalışan index.tsx dosyasından taşındı.
 // Kalıcı veriler UygulamaContext içinde ortak tutulur.
-import { useState } from 'react';
-import { Alert } from 'react-native';
-import Storage from 'expo-sqlite/kv-store';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import Storage from 'expo-sqlite/kv-store';
+import { useState } from 'react';
+import { Alert } from 'react-native';
 
 import { useUygulama } from '@/context/uygulama-context';
 import { barkoddanUrunBul } from '@/services/barkod-servisi';
+import {
+  ISRAF_NEDENLERI,
+  STORAGE_KEY,
+  islemTarihiniGoster,
+  kalanGun,
+  miktariDuzenle,
+  miktariGoster,
+  tarihiDuzenle,
+  tarihiGoster,
+  verileriDuzenle,
+  yeniId,
+  type Birim,
+  type GecmisKaydi,
+  type IslemTuru,
+  type IsrafNedeni,
+  type Kategori,
+  type SatinAlmaKaydi,
+  type Urun,
+  type UygulamaVerisi,
+} from '@/utils/urun-veri-modeli';
 import {
   ALISVERIS_STORAGE_KEY,
   yedekDosyasiSec,
   yedekOlustur,
 } from '@/utils/yedekleme';
-import {
-  STORAGE_KEY,
-  kalanGun,
-  yeniId,
-  tarihiDuzenle,
-  tarihiGoster,
-  miktariDuzenle,
-  miktariGoster,
-  islemTarihiniGoster,
-  verileriDuzenle,
-  type Birim,
-  type Kategori,
-  type IslemTuru,
-  type Urun,
-  type GecmisKaydi,
-  type UygulamaVerisi,
-  type SatinAlmaKaydi,
-} from '@/utils/urun-veri-modeli';
 
 export function useIsrafetmeController() {
   const {
@@ -392,29 +394,43 @@ const gecmisiCsvPaylas = async () => {
       return '"' + guvenliMetin.replace(/"/g, '""') + '"';
     };
 
-    const basliklar = [
-      'Ürün Adı',
-      'İşlem Türü',
-      'Miktar',
-      'Birim',
-      'Kategori',
-      'İşlem Tarihi',
-    ];
+   
+const basliklar = [
+  'Ürün Adı',
+  'İşlem Türü',
+  'Miktar',
+  'Birim',
+  'Kategori',
+  'İşlem Tarihi',
+  'İsraf Nedeni',
+];
 
-    const satirlar = filtrelenmisGecmis.map((kayit) => {
-      const bilgiler = [
-        kayit.ad,
-        kayit.islem === 'tuketildi'
-          ? 'Tüketildi'
-          : 'İsraf Edildi',
-        miktariGoster(kayit.miktar),
-        kayit.birim,
-        kayit.kategori,
-        islemTarihiniGoster(kayit.islemTarihi),
-      ];
 
-      return bilgiler.map(csvHucre).join(';');
-    });
+
+const satirlar = filtrelenmisGecmis.map((kayit) => {
+
+  const israfNedeni =
+    kayit.islem === 'israf'
+      ? ISRAF_NEDENLERI.find(
+          (neden) => neden.value === kayit.israfNedeni
+        )?.label ?? 'Belirtilmemiş'
+      : '';
+
+  const bilgiler = [
+    kayit.ad,
+    kayit.islem === 'tuketildi'
+      ? 'Tüketildi'
+      : 'İsraf Edildi',
+    miktariGoster(kayit.miktar),
+    kayit.birim,
+    kayit.kategori,
+    islemTarihiniGoster(kayit.islemTarihi),
+    israfNedeni,
+  ];
+
+  return bilgiler.map(csvHucre).join(';');
+});
+
 
     // UTF-8 BOM, Türkçe karakterlerin Excel'de doğru
     // görüntülenmesine yardımcı olur.
@@ -584,11 +600,28 @@ const urunTamamla = (urun: Urun, islem: IslemTuru) => {
   });
 };
 // Kullanıcının belirttiği miktarı stoktan düş ve geçmişe kaydet.
-const miktarIsleminiKaydet = (islenenMiktar: number) => {
+
+const miktarIsleminiKaydet = (
+  islenenMiktar: number,
+  israfNedeni?: IsrafNedeni
+) => {
   if (seciliIslem === null) return;
+
+  if (
+    seciliIslem.islem === 'israf' &&
+    !israfNedeni
+  ) {
+    Alert.alert(
+      'Eksik bilgi',
+      'Lütfen israf nedenini seçin.'
+    );
+    return;
+  }
+
   const secim = seciliIslem;
   const kayitId = yeniId();
   const islemTarihi = new Date().toISOString();
+
   setVeriler((onceki) => {
     const aktifUrun = onceki.urunler.find(
       (urun) => urun.id === secim.urunId
@@ -609,13 +642,19 @@ const miktarIsleminiKaydet = (islenenMiktar: number) => {
         (aktifUrun.miktar - islenenMiktar) * 1000000
       ) / 1000000;
     // İşlem geçmişine yalnızca işlenen miktarı kaydet.
-    const yeniGecmisKaydi: GecmisKaydi = {
-      ...aktifUrun,
-      miktar: islenenMiktar,
-      kayitId,
-      islem: secim.islem,
-      islemTarihi,
-    };
+   
+const yeniGecmisKaydi: GecmisKaydi = {
+  ...aktifUrun,
+  miktar: islenenMiktar,
+  kayitId,
+  islem: secim.islem,
+  islemTarihi,
+  israfNedeni:
+    secim.islem === 'israf'
+      ? israfNedeni
+      : undefined,
+};
+
     // Ürün tamamen bittiyse stoktan kaldır.
     // Kısmen kullanıldıysa kalan miktarı güncelle.
     const guncelUrunler =

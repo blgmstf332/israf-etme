@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react';
-import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { useUygulama } from '@/context/uygulama-context';
 import {
   israfAnalizleriniHesapla,
   miktariYaz,
   type RiskSeviyesi,
 } from '@/services/israf-analiz';
+import { israfOnerileriOlustur } from '@/utils/israf-oneri-motoru';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 type Filtre = 'tum' | 'riskli' | 'alisveris';
 
@@ -28,6 +28,12 @@ export default function AkilliAsistanEkrani() {
     () => israfAnalizleriniHesapla(veriler.urunler, veriler.gecmis),
     [veriler.urunler, veriler.gecmis]
   );
+  
+const kisiselOneriler = useMemo(
+  () => israfOnerileriOlustur(veriler.gecmis),
+  [veriler.gecmis]
+);
+
   const kritik = analizler.filter((a) => a.seviye === 'kritik').length;
   const dikkat = analizler.filter((a) => a.seviye === 'yuksek' || a.seviye === 'orta').length;
   const hesaplanabilir = analizler.filter((a) => a.alisverisOnerisi !== null).length;
@@ -74,6 +80,70 @@ export default function AkilliAsistanEkrani() {
                 <Text style={styles.ozetEtiket}>Alım hesabı</Text>
               </View>
             </View>
+
+{/* KİŞİSEL İSRAF ÖNERİLERİ */}
+<Text style={styles.bolum}>
+  💡 Kişisel İsraf Önerilerim
+</Text>
+
+<Text style={styles.detayYazi}>
+  Tüm kayıtlı israf geçmişinize göre oluşturulan öneriler.
+</Text>
+
+{kisiselOneriler.length === 0 ? (
+  <View style={styles.kart}>
+    <Text style={styles.bosMetin}>
+      Henüz öneri oluşturulabilecek israf kaydınız yok.
+      Ürünleri israf edildi olarak kaydedip nedenlerini
+      belirttikçe burada kişisel önerileriniz oluşacak.
+    </Text>
+  </View>
+) : (
+  kisiselOneriler.map((oneri, index) => (
+    <View
+      key={`${oneri.urun}-${oneri.neden}`}
+      style={styles.kart}
+    >
+      <View style={styles.baslikSatir}>
+        <Text style={styles.urunAdi}>
+          {index + 1}. {oneri.urun}
+        </Text>
+
+        <View
+          style={[
+            styles.rozet,
+            { backgroundColor: '#E7F1EB' }
+          ]}
+        >
+          <Text
+            style={[
+              styles.rozetYazi,
+              { color: '#247A43' }
+            ]}
+          >
+            {oneri.kayitSayisi} kayıt
+          </Text>
+        </View>
+      </View>
+
+      <Text style={styles.detayYazi}>
+        İsraf nedeni: {oneri.nedenEtiketi}
+      </Text>
+
+      <View style={styles.aciklamaKutusu}>
+        <Text style={styles.kucukBaslik}>
+          💡 Sana önerimiz
+        </Text>
+
+        <Text style={styles.aciklama}>
+          {oneri.oneri}
+        </Text>
+      </View>
+    </View>
+  ))
+)}
+
+{/* MEVCUT ÜRÜN ANALİZLERİ BURADAN DEVAM EDİYOR */}
 
             <Text style={styles.bolum}>Ürün bazlı analizler</Text>
             <View style={styles.filtreSatir}>

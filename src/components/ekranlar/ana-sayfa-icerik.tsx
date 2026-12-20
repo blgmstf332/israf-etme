@@ -1,5 +1,5 @@
-import { Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { Text, TouchableOpacity, View } from 'react-native';
 
 import { AnaSayfaOzeti } from '@/components/ana-sayfa-ozeti';
 import { BildirimYoneticisi } from '@/components/bildirim-yoneticisi';

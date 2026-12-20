@@ -1,8 +1,13 @@
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { modernStyles } from '@/styles/modern-ui';
 import { styles } from '@/styles/israfetme-styles';
-import { miktariGoster, islemTarihiniGoster } from '@/utils/urun-veri-modeli';
+import { modernStyles } from '@/styles/modern-ui';
+import {
+  islemTarihiniGoster,
+  ISRAF_NEDENLERI,
+  miktariGoster,
+} from '@/utils/urun-veri-modeli';
+import { useRouter } from 'expo-router';
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+
 import type { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 
 type Controller = ReturnType<typeof useIsrafetmeController>;
@@ -147,10 +152,24 @@ export function GecmisIcerik({ c }: { c: Controller }) {
                 {' · '}
                 {kayit.kategori}
               </Text>
-              <Text style={styles.historyDetail}>
-                İşlem tarihi: {islemTarihiniGoster(kayit.islemTarihi)}
-              </Text>
-              <Text style={styles.historyLink}>Hareketleri görüntüle ›</Text>
+            
+<Text style={styles.historyDetail}>
+  İşlem tarihi: {islemTarihiniGoster(kayit.islemTarihi)}
+</Text>
+
+{kayit.islem === 'israf' && (
+  <Text style={styles.historyDetail}>
+    İsraf nedeni:{' '}
+    {ISRAF_NEDENLERI.find(
+      (neden) => neden.value === kayit.israfNedeni
+    )?.label ?? 'Belirtilmemiş'}
+  </Text>
+)}
+
+<Text style={styles.historyLink}>
+  Hareketleri görüntüle ›
+</Text>
+
             </TouchableOpacity>
           ))
         )}

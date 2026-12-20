@@ -23,11 +23,32 @@ export type Urun = {
 };
 // YENİ: Bir ürünün nasıl değerlendirildiğini tutar.
 export type IslemTuru = 'tuketildi' | 'israf';
+
+export const ISRAF_NEDENLERI = [
+  { value: 'bozulma', label: 'Ürün bozuldu' },
+  { value: 'yanlis_saklama', label: 'Yanlış sakladım' },
+  { value: 'fazla_satin_alma', label: 'Fazla satın aldım' },
+  { value: 'fazla_hazirlama', label: 'Fazla yemek hazırladım' },
+  { value: 'tett_gecti', label: 'Tavsiye edilen tüketim tarihi geçti' },
+  { value: 'stt_gecti', label: 'Son tüketim tarihi geçti' },
+  { value: 'kalite_kaybi', label: 'Kalitesi düştü' },
+  { value: 'cocuk_artigi', label: 'Çocuklardan kalan yemek' },
+  { value: 'artan_yemek', label: 'Artan yemeği değerlendiremedim' },
+  { value: 'ambalaj_buyuk', label: 'Ambalaj miktarı fazlaydı' },
+  { value: 'hazirlama_hatasi', label: 'Hazırlama hatası' },
+  { value: 'diger', label: 'Diğer' },
+] as const;
+
+export type IsrafNedeni =
+  (typeof ISRAF_NEDENLERI)[number]['value'];
+
 // YENİ: İşlem geçmişindeki kayıt
+
 export type GecmisKaydi = Urun & {
   kayitId: string;
   islem: IslemTuru;
   islemTarihi: string;
+  israfNedeni?: IsrafNedeni;
 };
 // YENİ: Uygulamanın kalıcı verileri
 export type SatinAlmaKaydi = {
@@ -271,12 +292,22 @@ export function gecmisiDuzenle(veri: unknown): GecmisKaydi[] {
     ) {
       throw new Error('İşlem geçmişi bilgisi eksik.');
     }
-    return {
-      ...urun,
-      kayitId: nesne.kayitId,
-      islem: nesne.islem,
-      islemTarihi: nesne.islemTarihi,
-    };
+    
+const gecerliIsrafNedeni = ISRAF_NEDENLERI.find(
+  (neden) => neden.value === nesne.israfNedeni
+);
+
+return {
+  ...urun,
+  kayitId: nesne.kayitId,
+  islem: nesne.islem,
+  islemTarihi: nesne.islemTarihi,
+  israfNedeni:
+    nesne.islem === 'israf'
+      ? gecerliIsrafNedeni?.value
+      : undefined,
+};
+
   });
 }
 // 29B: Eski yedeklerin satinAlmalar alanı olmamasını destekle.
