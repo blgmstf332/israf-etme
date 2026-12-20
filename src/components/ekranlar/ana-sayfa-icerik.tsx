@@ -61,10 +61,10 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
 
       <TouchableOpacity
         style={[styles.button, modernStyles.anaButon, { backgroundColor: '#174D3A' }]}
-        onPress={() => router.push('/akilli-asistan')}
+        onPress={() => router.push('/israf-kocu')}
       >
         <Text style={[styles.buttonText, modernStyles.anaButonYazisi]}>
-          📊 Akıllı İsraf ve Alışveriş Asistanı
+          🌱 İsraf Koçu
         </Text>
       </TouchableOpacity>
 
