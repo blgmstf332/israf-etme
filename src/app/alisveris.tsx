@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { AlisverisEkrani } from '@/components/alisveris-ekrani';
 import { useUygulama } from '@/context/uygulama-context';
+import { renk } from '@/tasarim/tema';
 import { yeniId } from '@/utils/urun-veri-modeli';
 
 /**
@@ -47,6 +48,6 @@ export default function AlisverisSayfasi() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5FAF5' },
-  text: { margin: 24, color: '#667768' },
+  container: { flex: 1, backgroundColor: renk.krem },
+  text: { margin: 24, color: renk.metinIkincil },
 });

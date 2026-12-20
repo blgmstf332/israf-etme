@@ -7,11 +7,26 @@ import {
     ScrollView,
     StyleSheet,
     Text,
-    TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { KategoriKutusu } from '@/components/urun-karti';
+import {
+    Basilabilir,
+    BolumBasligi,
+    BosDurum,
+    Buton,
+    Cip,
+    CipSirasi,
+    GirdiAlani,
+    IkonButon,
+    Sayac,
+} from '@/tasarim/bilesenler';
+import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
+import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
+import { gunSonrasi, HIZLI_TARIHLER, tarihMaskesi } from '@/utils/form-yardimcilari';
 
 // Alışveriş listesinin SQLite kayıt anahtarı
 const STORAGE_KEY = 'israfetme_alisveris_v1';
@@ -382,253 +397,201 @@ export function AlisverisEkrani({
     >
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={onClose}>
-            <Text style={styles.backText}>← Geri</Text>
-          </TouchableOpacity>
-
-          <Text style={styles.headerTitle}>
-            Alışveriş Listem
+          <IkonButon ikon="geri" etiket="Geri dön" onPress={onClose} />
+          <Text style={styles.headerTitle} accessibilityRole="header">
+            Alışveriş listem
           </Text>
+          <View style={{ width: 48 }} />
         </View>
 
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.title}>🛒 Alışveriş Planım</Text>
-
-          <Text style={styles.subtitle}>
-            İhtiyacın olan ürünleri planla, satın aldıklarını
-            doğrudan stoğuna ekle.
-          </Text>
-
-          <View style={styles.countBox}>
-            <Text style={styles.countNumber}>
-              {liste.length}
-            </Text>
-            <Text style={styles.countLabel}>
-              Alınacak ürün
-            </Text>
-          </View>
-
-          <Text style={styles.sectionTitle}>
-            Listeye Ürün Ekle
-          </Text>
-
-          <Text style={styles.label}>Ürün Adı</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Örn: Süt"
-            value={ad}
-            onChangeText={setAd}
-            maxLength={80}
-          />
-
-          <Text style={styles.label}>Miktar</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Örn: 2 veya 2,5"
-            keyboardType="decimal-pad"
-            value={miktar}
-            onChangeText={setMiktar}
-          />
-
-          <Text style={styles.label}>Birim</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.optionsRow}
-          >
-            {BIRIMLER.map((item) => (
-              <TouchableOpacity
-                key={item}
-                style={[
-                  styles.chip,
-                  birim === item && styles.chipActive,
-                ]}
-                onPress={() => setBirim(item)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    birim === item && styles.chipTextActive,
-                  ]}
-                >
-                  {item}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-          <Text style={styles.label}>Kategori</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.optionsRow}
-          >
-            {KATEGORILER.map((item) => (
-              <TouchableOpacity
-                key={item}
-                style={[
-                  styles.chip,
-                  kategori === item && styles.chipActive,
-                ]}
-                onPress={() => setKategori(item)}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    kategori === item && styles.chipTextActive,
-                  ]}
-                >
-                  {item}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-
-          <TouchableOpacity
-            style={[
-              styles.addButton,
-              !yuklendi && styles.disabledButton,
-            ]}
-            onPress={urunEkle}
-            disabled={!yuklendi}
-          >
-            <Text style={styles.addButtonText}>
-              + Alışveriş Listesine Ekle
-            </Text>
-          </TouchableOpacity>
-
-          <Text style={styles.sectionTitle}>
-            Alınacak Ürünler ({liste.length})
-          </Text>
-
-          {!yuklendi ? (
-            <Text style={styles.emptyText}>
-              {yuklemeHatasi
-                ? 'Liste okunamadı. Uygulamayı yeniden başlat.'
-                : 'Alışveriş listesi yükleniyor...'}
-            </Text>
-          ) : liste.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>
-                🧺 Alışveriş listen boş
-              </Text>
-              <Text style={styles.emptyText}>
-                İhtiyacın olan ürünleri yukarıdan ekleyebilirsin.
+          {/* Özet */}
+          <Animated.View entering={FadeInDown.duration(420)} style={styles.hero}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.heroEtiket}>ALINACAK</Text>
+              <Sayac deger={liste.length} style={styles.heroSayi} />
+              <Text style={styles.heroAlt}>
+                Önce planla, sonra al. Satın aldıklarını tek dokunuşla dolabına aktar.
               </Text>
             </View>
+            <View style={styles.heroIkon}>
+              <Ikon ad="sepet" boyut={34} renk={renk.taze} />
+            </View>
+          </Animated.View>
+
+          {/* Ekleme kartı */}
+          <Animated.View entering={FadeInDown.duration(420).delay(80)} style={styles.formKart}>
+            <Text style={styles.formBaslik}>Listeye ekle</Text>
+            <GirdiAlani
+              placeholder="Ürün adı, örn: Süt"
+              value={ad}
+              onChangeText={setAd}
+              maxLength={80}
+              accessibilityLabel="Ürün adı"
+            />
+            <View style={styles.satir}>
+              <GirdiAlani
+                placeholder="Miktar"
+                keyboardType="decimal-pad"
+                value={miktar}
+                onChangeText={setMiktar}
+                accessibilityLabel="Miktar"
+                style={{ width: 110 }}
+              />
+              <View style={styles.segment} accessibilityRole="radiogroup">
+                {BIRIMLER.map((item) => (
+                  <Basilabilir
+                    key={item}
+                    onPress={() => setBirim(item)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: birim === item }}
+                    accessibilityLabel={`Birim ${item}`}
+                    style={[styles.segmentParca, birim === item && styles.segmentSecili]}
+                  >
+                    <Text style={[styles.segmentYazi, birim === item && styles.segmentYaziSecili]}>{item}</Text>
+                  </Basilabilir>
+                ))}
+              </View>
+            </View>
+            <CipSirasi style={styles.cipTam}>
+              {KATEGORILER.map((item) => (
+                <Cip
+                  key={item}
+                  etiket={item}
+                  ikon={KATEGORI_IKONLARI[item]}
+                  secili={kategori === item}
+                  onPress={() => setKategori(item)}
+                />
+              ))}
+            </CipSirasi>
+            <Buton
+              baslik="Listeye ekle"
+              ikon="ekle"
+              onPress={urunEkle}
+              disabled={!yuklendi}
+            />
+          </Animated.View>
+
+          <BolumBasligi baslik="Alınacaklar" sayi={liste.length} />
+
+          {!yuklendi ? (
+            <BosDurum
+              ikon={yuklemeHatasi ? 'uyari' : 'sepet'}
+              ton={yuklemeHatasi ? 'kirmizi' : 'nane'}
+              baslik={yuklemeHatasi ? 'Liste okunamadı' : 'Alışveriş listesi yükleniyor…'}
+              aciklama={yuklemeHatasi ? 'Uygulamayı yeniden başlat.' : undefined}
+            />
+          ) : liste.length === 0 ? (
+            <BosDurum
+              ikon="sepet"
+              baslik="Alışveriş listen boş"
+              aciklama="İhtiyacın olan ürünleri yukarıdan ekleyebilirsin."
+            />
           ) : (
-            liste.map((urun) => {
+            liste.map((urun, i) => {
               const stoktaSayisi = stokUrunleri.filter(
-                (item) =>
-                  isimAnahtari(item.ad) === isimAnahtari(urun.ad)
+                (item) => isimAnahtari(item.ad) === isimAnahtari(urun.ad)
               ).length;
+              const aktariliyor = aktarilacakId === urun.id;
 
               return (
-                <View key={urun.id} style={styles.productCard}>
+                <Animated.View
+                  key={urun.id}
+                  entering={FadeInDown.duration(360).delay(Math.min(i, 8) * 45)}
+                  exiting={FadeOutLeft.duration(250)}
+                  layout={LinearTransition.springify().damping(18)}
+                  style={styles.productCard}
+                >
                   <View style={styles.productHeader}>
-                    <Text style={styles.productName}>
-                      {urun.ad}
-                    </Text>
-
-                    <Text style={styles.productQuantity}>
-                      {miktariGoster(urun.miktar)} {urun.birim}
-                    </Text>
+                    <KategoriKutusu kategori={urun.kategori} boyut={44} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.productName} numberOfLines={2}>{urun.ad}</Text>
+                      <Text style={styles.categoryText}>
+                        {miktariGoster(urun.miktar)} {urun.birim} · {urun.kategori}
+                      </Text>
+                    </View>
+                    <IkonButon
+                      ikon="sil"
+                      etiket={`${urun.ad} listeden sil`}
+                      onPress={() => urunSil(urun)}
+                      zemin={renk.yuzeyIkincil}
+                      ikonRengi={renk.kirmiziKoyu}
+                      boyut={44}
+                    />
                   </View>
-
-                  <Text style={styles.categoryText}>
-                    {urun.kategori}
-                  </Text>
 
                   {stoktaSayisi > 0 && (
-                    <Text style={styles.stockWarning}>
-                      ℹ️ Stokta aynı isimli {stoktaSayisi} ürün kaydı var.
-                    </Text>
+                    <View style={styles.stockWarning}>
+                      <Ikon ad="bilgi" boyut={15} renk={renk.amberKoyu} />
+                      <Text style={styles.stockWarningText}>
+                        Dolabında aynı isimli {stoktaSayisi} ürün kaydı var.
+                      </Text>
+                    </View>
                   )}
 
-                  <View style={styles.actionRow}>
-                    <TouchableOpacity
-                      style={[
-                        styles.actionButton,
-                        styles.purchasedButton,
-                      ]}
+                  {!aktariliyor ? (
+                    <Buton
+                      baslik="Satın aldım"
+                      ikon="onay"
+                      tur="ikincil"
+                      kucuk
                       onPress={() => satinAlmayiBaslat(urun.id)}
-                    >
-                      <Text style={styles.purchasedText}>
-                        ✓ Satın Aldım
-                      </Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.actionButton,
-                        styles.deleteButton,
-                      ]}
-                      onPress={() => urunSil(urun)}
-                    >
-                      <Text style={styles.deleteText}>
-                        Sil
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-
-                  {aktarilacakId === urun.id && (
-                    <View style={styles.transferBox}>
-                      <Text style={styles.transferTitle}>
-                        Stoğa Aktar
-                      </Text>
-
-                      <Text style={styles.transferDescription}>
-                        Satın aldığın ürünün son tüketim tarihini gir.
-                      </Text>
-
-                      <TextInput
-                        style={styles.input}
+                    />
+                  ) : (
+                    <Animated.View entering={FadeInDown.duration(240)} style={styles.transferBox}>
+                      <Text style={styles.transferTitle}>Dolaba aktar</Text>
+                      <GirdiAlani
+                        ikon="takvim"
+                        etiket="Son tüketim tarihi"
                         placeholder="GG.AA.YYYY"
                         value={sonTarih}
-                        onChangeText={setSonTarih}
+                        onChangeText={(t) => setSonTarih(tarihMaskesi(t))}
+                        keyboardType="number-pad"
+                        maxLength={10}
                       />
-
+                      <CipSirasi style={styles.cipTam}>
+                        {HIZLI_TARIHLER.map((h) => {
+                          const deger = gunSonrasi(h.gun);
+                          return (
+                            <Cip key={h.etiket} etiket={h.etiket} secili={sonTarih === deger} onPress={() => setSonTarih(deger)} />
+                          );
+                        })}
+                      </CipSirasi>
                       <View style={styles.actionRow}>
-                        <TouchableOpacity
-                          style={[
-                            styles.actionButton,
-                            styles.cancelButton,
-                          ]}
+                        <Buton
+                          baslik="İptal"
+                          tur="hayalet"
+                          kucuk
                           onPress={() => {
                             setAktarilacakId(null);
                             setSonTarih('');
                           }}
-                        >
-                          <Text style={styles.cancelText}>
-                            İptal
-                          </Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                          style={[
-                            styles.actionButton,
-                            styles.transferButton,
-                          ]}
+                          style={{ flex: 1 }}
+                        />
+                        <Buton
+                          baslik="Dolaba ekle"
+                          ikon="stok"
+                          kucuk
                           onPress={() => stogaAktar(urun)}
-                        >
-                          <Text style={styles.transferText}>
-                            Stoğa Ekle
-                          </Text>
-                        </TouchableOpacity>
+                          style={{ flex: 1.4 }}
+                        />
                       </View>
-                    </View>
+                    </Animated.View>
                   )}
-                </View>
+                </Animated.View>
               );
             })
           )}
 
-          <Text style={styles.footer}>
-            🌿 Önce planla, sonra al. Gereksiz alışverişi azalt.
-          </Text>
+          <View style={styles.footer}>
+            <Ikon ad="yaprak" boyut={15} renk={renk.taze} />
+            <Text style={styles.footerText}>Gereksiz alışveriş, israfın ilk adımıdır.</Text>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </Modal>
@@ -636,234 +599,62 @@ export function AlisverisEkrani({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5FAF5',
-  },
+  container: { flex: 1, backgroundColor: renk.krem },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 20,
-    backgroundColor: '#FFFFFF',
-    padding: 17,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E1EBE3',
-  },
-  backText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#247A43',
-  },
-  headerTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#222222',
-  },
-  content: {
-    padding: 20,
-    paddingBottom: 45,
-    gap: 12,
-  },
-  title: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#247A43',
-  },
-  subtitle: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: '#666666',
-  },
-  countBox: {
-    backgroundColor: '#E5F4E9',
-    borderRadius: 12,
-    padding: 15,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  countNumber: {
-    fontSize: 29,
-    fontWeight: 'bold',
-    color: '#247A43',
-  },
-  countLabel: {
-    fontSize: 14,
-    color: '#39734A',
-  },
-  sectionTitle: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#333333',
-    marginTop: 15,
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#444444',
-  },
-  input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D8E0D8',
-    borderRadius: 10,
-    padding: 14,
-    color: '#222222',
-    fontSize: 16,
-  },
-  optionsRow: {
-    gap: 8,
-    paddingVertical: 3,
-  },
-  chip: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D5DDD5',
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  chipActive: {
-    backgroundColor: '#247A43',
-    borderColor: '#247A43',
-  },
-  chipText: {
-    fontSize: 14,
-    color: '#444444',
-  },
-  chipTextActive: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-  addButton: {
-    backgroundColor: '#247A43',
-    padding: 16,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 10,
-  },
-  disabledButton: {
-    backgroundColor: '#A5C2AB',
-  },
-  addButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E1EBE3',
-    borderRadius: 12,
-    padding: 22,
-    alignItems: 'center',
-    gap: 8,
-  },
-  emptyTitle: {
-    color: '#333333',
-    fontSize: 17,
-    fontWeight: 'bold',
-  },
-  emptyText: {
-    color: '#777777',
-    textAlign: 'center',
-    lineHeight: 21,
-    fontSize: 14,
-  },
-  productCard: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DAE6DC',
-    borderRadius: 12,
-    padding: 16,
-    gap: 9,
-  },
-  productHeader: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
+    paddingHorizontal: bosluk.md,
+    paddingVertical: bosluk.xs,
   },
-  productName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#222222',
-    flexShrink: 1,
-  },
-  productQuantity: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#247A43',
-  },
-  categoryText: {
-    fontSize: 14,
-    color: '#666666',
-  },
-  stockWarning: {
-    fontSize: 13,
-    lineHeight: 20,
-    color: '#9A6413',
-  },
-  actionRow: {
+  headerTitle: { ...yazi.baslik3, color: renk.metin },
+  content: { paddingHorizontal: bosluk.sayfa, paddingBottom: 48, gap: bosluk.md },
+  hero: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 5,
+    alignItems: 'flex-start',
+    gap: bosluk.md,
+    backgroundColor: renk.orman,
+    borderRadius: kose.xl,
+    padding: bosluk.xl,
+    ...golge.belirgin,
   },
-  actionButton: {
-    flex: 1,
+  heroEtiket: { ...yazi.etiket, fontSize: 11, color: renk.taze },
+  heroSayi: { fontSize: 56, lineHeight: 60, fontWeight: '800', letterSpacing: -2, color: renk.metinTers },
+  heroAlt: { ...yazi.kucuk, color: renk.metinTersIkincil },
+  heroIkon: {
+    width: 64,
+    height: 64,
+    borderRadius: 22,
+    backgroundColor: renk.ormanAcik,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 12,
-    borderRadius: 9,
   },
-  purchasedButton: {
-    backgroundColor: '#E2F4E7',
+  formKart: { backgroundColor: renk.beyaz, borderRadius: kose.lg, padding: bosluk.md, gap: bosluk.sm, ...golge.yumusak },
+  formBaslik: { ...yazi.baslik3, color: renk.metin },
+  satir: { flexDirection: 'row', gap: bosluk.xs, alignItems: 'center' },
+  segment: { flex: 1, flexDirection: 'row', backgroundColor: renk.yuzeyIkincil, borderRadius: kose.md, padding: 4, gap: 2 },
+  segmentParca: { flex: 1, minHeight: 44, borderRadius: kose.sm, alignItems: 'center', justifyContent: 'center' },
+  segmentSecili: { backgroundColor: renk.beyaz },
+  segmentYazi: { fontSize: 13, fontWeight: '600', color: renk.metinIkincil },
+  segmentYaziSecili: { color: renk.orman, fontWeight: '800' },
+  cipTam: { paddingHorizontal: 0 },
+  productCard: { backgroundColor: renk.beyaz, borderRadius: kose.lg, padding: bosluk.md, gap: bosluk.sm, ...golge.yumusak },
+  productHeader: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm },
+  productName: { fontSize: 16, fontWeight: '700', color: renk.metin },
+  categoryText: { fontSize: 13, color: renk.metinIkincil, marginTop: 2 },
+  stockWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: renk.amberZemin,
+    borderRadius: kose.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
   },
-  purchasedText: {
-    color: '#247A43',
-    fontWeight: 'bold',
-  },
-  deleteButton: {
-    backgroundColor: '#FCE5E3',
-    flex: 0.45,
-  },
-  deleteText: {
-    color: '#B42318',
-    fontWeight: 'bold',
-  },
-  transferBox: {
-    backgroundColor: '#F2F9F3',
-    padding: 13,
-    borderRadius: 10,
-    gap: 10,
-    marginTop: 7,
-  },
-  transferTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#247A43',
-  },
-  transferDescription: {
-    fontSize: 13,
-    color: '#666666',
-  },
-  cancelButton: {
-    backgroundColor: '#E6E6E6',
-  },
-  cancelText: {
-    color: '#444444',
-    fontWeight: 'bold',
-  },
-  transferButton: {
-    backgroundColor: '#247A43',
-  },
-  transferText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-  footer: {
-    textAlign: 'center',
-    color: '#247A43',
-    fontSize: 13,
-    marginTop: 16,
-  },
+  stockWarningText: { flex: 1, fontSize: 13, color: renk.amberKoyu, fontWeight: '600' },
+  transferBox: { backgroundColor: renk.krem, borderRadius: kose.md, padding: bosluk.sm, gap: bosluk.sm },
+  transferTitle: { fontSize: 15, fontWeight: '800', color: renk.orman },
+  actionRow: { flexDirection: 'row', gap: bosluk.xs },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: bosluk.md },
+  footerText: { fontSize: 12, color: renk.tazeKoyu, fontWeight: '600' },
 });

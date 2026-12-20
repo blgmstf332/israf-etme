@@ -1,14 +1,12 @@
 import { useMemo } from 'react';
-import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { useUygulama } from '@/context/uygulama-context';
-import type { GecmisKaydi } from '@/utils/urun-veri-modeli';
+import { BolumBasligi, BosDurum, Ekran, Giris, IlerlemeCubugu, ParcaliCubuk, SayfaBasligi, Sayac } from '@/tasarim/bilesenler';
+import { Ikon, KATEGORI_IKONLARI, type IkonAdi } from '@/tasarim/ikon';
+import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
+import type { GecmisKaydi, Kategori } from '@/utils/urun-veri-modeli';
 
 type OlcuTuru = 'kutle' | 'hacim' | 'adet';
 
@@ -20,12 +18,12 @@ type OlcuOzeti = {
 const OLCULER: {
   id: OlcuTuru;
   baslik: string;
-  simge: string;
+  ikon: IkonAdi;
   aciklama: string;
 }[] = [
-  { id: 'kutle', baslik: 'Ağırlık', simge: '⚖️', aciklama: 'kg ve g birlikte hesaplanır' },
-  { id: 'hacim', baslik: 'Hacim', simge: '🥛', aciklama: 'L ve mL birlikte hesaplanır' },
-  { id: 'adet', baslik: 'Adet', simge: '📦', aciklama: 'Adet bazında işlemler' },
+  { id: 'kutle', baslik: 'Ağırlık', ikon: 'terazi', aciklama: 'kg ve g birlikte' },
+  { id: 'hacim', baslik: 'Hacim', ikon: 'damla', aciklama: 'L ve mL birlikte' },
+  { id: 'adet', baslik: 'Adet', ikon: 'kutu', aciklama: 'Adet bazında' },
 ];
 
 function miktarHesapla(kayit: GecmisKaydi): {
@@ -61,6 +59,10 @@ function miktarYaz(tur: OlcuTuru, deger: number): string {
   return deger >= 1000 ? `${sayiYaz(deger / 1000)} L` : `${sayiYaz(deger)} mL`;
 }
 
+function yuzdeYaz(oran: number): string {
+  return `%${oran.toFixed(1).replace('.', ',')}`;
+}
+
 export default function IstatistikSayfasi() {
   const { veriler, yuklendi, yuklemeHatasi } = useUygulama();
   const { gecmis, urunler } = veriler;
@@ -80,8 +82,7 @@ export default function IstatistikSayfasi() {
       if (kayit.islem === 'tuketildi') tuketimSayisi += 1;
       if (kayit.islem === 'israf') {
         israfSayisi += 1;
-        israfKategorileri[kayit.kategori] =
-          (israfKategorileri[kayit.kategori] ?? 0) + 1;
+        israfKategorileri[kayit.kategori] = (israfKategorileri[kayit.kategori] ?? 0) + 1;
       }
       const sonuc = miktarHesapla(kayit);
       if (sonuc && (kayit.islem === 'tuketildi' || kayit.islem === 'israf')) {
@@ -93,172 +94,180 @@ export default function IstatistikSayfasi() {
       olculer,
       tuketimSayisi,
       israfSayisi,
-      kategoriler: Object.entries(israfKategorileri)
-        .sort((a, b) => b[1] - a[1]),
+      kategoriler: Object.entries(israfKategorileri).sort((a, b) => b[1] - a[1]),
     };
   }, [gecmis]);
 
   const toplamIslem = ozet.tuketimSayisi + ozet.israfSayisi;
-  const israfOrani = toplamIslem > 0
-    ? (ozet.israfSayisi / toplamIslem) * 100
-    : 0;
+  const israfOrani = toplamIslem > 0 ? (ozet.israfSayisi / toplamIslem) * 100 : 0;
+  const enCokKategori = ozet.kategoriler[0]?.[1] ?? 0;
+  // 20 yaprak: her biri işlemlerin %5'i. Kırmızı yapraklar israf payını gösterir.
+  const israfYaprak = toplamIslem > 0 ? Math.round((ozet.israfSayisi / toplamIslem) * 20) : 0;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>📊 İstatistikler</Text>
-        <Text style={styles.subtitle}>
-          Stok kullanımını ve israfını işlem geçmişindeki gerçek miktarlarla izle.
-        </Text>
+    <Ekran>
+      <SayfaBasligi
+        ustBaslik="Analiz"
+        baslik="İstatistikler"
+        aciklama="İşlem geçmişindeki gerçek kayıtlarından hesaplanır."
+      />
 
-        {!yuklendi && !yuklemeHatasi && (
-          <Text style={styles.message}>Kayıtlar yükleniyor...</Text>
-        )}
-        {yuklemeHatasi && (
-          <Text style={[styles.message, styles.error]}>
-            Kayıtlar okunamadı. Uygulamayı yeniden başlat.
-          </Text>
-        )}
+      {!yuklendi && !yuklemeHatasi && <BosDurum ikon="istatistik" baslik="Kayıtlar yükleniyor…" />}
+      {yuklemeHatasi && (
+        <BosDurum ikon="uyari" ton="kirmizi" baslik="Kayıtlar okunamadı" aciklama="Uygulamayı yeniden başlat." />
+      )}
 
-        {yuklendi && !yuklemeHatasi && (
-          <>
-            <View style={styles.summaryRow}>
-              <View style={styles.smallCard}>
-                <Text style={styles.muted}>Stoktaki ürün</Text>
-                <Text style={styles.summaryValue}>{urunler.length}</Text>
-              </View>
-              <View style={styles.smallCard}>
-                <Text style={styles.muted}>Tüketim işlemi</Text>
-                <Text style={[styles.summaryValue, styles.green]}>
-                  {ozet.tuketimSayisi}
-                </Text>
-              </View>
-              <View style={styles.smallCard}>
-                <Text style={styles.muted}>İsraf işlemi</Text>
-                <Text style={[styles.summaryValue, styles.red]}>
-                  {ozet.israfSayisi}
-                </Text>
-              </View>
+      {yuklendi && !yuklemeHatasi && gecmis.length === 0 && (
+        <BosDurum
+          ikon="istatistik"
+          baslik="Analiz için henüz veri yok"
+          aciklama="İlk tüketim veya israf kaydını oluşturduğunda analizler burada görünecek."
+        />
+      )}
+
+      {yuklendi && !yuklemeHatasi && gecmis.length > 0 && (
+        <>
+          {/* İsraf oranı kahramanı */}
+          <Giris sira={1} style={styles.hero}>
+            <Text style={styles.heroEtiket}>İŞLEM BAZLI İSRAF ORANI</Text>
+            <View style={styles.heroSatir}>
+              <Text style={styles.heroSayi} accessibilityLabel={`İsraf oranı ${yuzdeYaz(israfOrani)}`}>
+                {yuzdeYaz(israfOrani)}
+              </Text>
+              <Text style={styles.heroYan}>
+                {toplamIslem} işlemin{'\n'}
+                {ozet.israfSayisi} tanesi israf
+              </Text>
             </View>
+            <View style={styles.yapraklar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {Array.from({ length: 20 }).map((_, i) => {
+                const israf = i >= 20 - israfYaprak;
+                return (
+                  <Animated.View key={i} entering={ZoomIn.delay(150 + i * 25).duration(260)}>
+                    <Ikon ad="yaprak" boyut={22} renk={israf ? renk.kirmizi : renk.taze} />
+                  </Animated.View>
+                );
+              })}
+            </View>
+            <Text style={styles.heroNot}>
+              Her yaprak işlemlerinin %5'i. Oran işlem sayısına göredir; farklı birimler toplanmaz.
+            </Text>
+          </Giris>
 
-            <View style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.cardTitle}>İşlem bazlı israf oranı</Text>
-                <Text style={[styles.percent, styles.red]}>
-                  %{israfOrani.toFixed(1).replace('.', ',')}
-                </Text>
-              </View>
-              <View style={styles.track}>
-                <View
-                  style={[
-                    styles.trackFill,
-                    { width: `${israfOrani}%` as `${number}%` },
+          <Giris sira={2} style={styles.ikili}>
+            <View style={[styles.kucukKart, { backgroundColor: renk.beyaz }]}>
+              <Text style={styles.kucukEtiket}>Stokta</Text>
+              <Sayac deger={urunler.length} style={styles.kucukSayi} />
+            </View>
+            <View style={[styles.kucukKart, { backgroundColor: renk.nane }]}>
+              <Text style={styles.kucukEtiket}>Tüketim</Text>
+              <Sayac deger={ozet.tuketimSayisi} style={[styles.kucukSayi, { color: renk.orman }]} />
+            </View>
+            <View style={[styles.kucukKart, { backgroundColor: renk.kirmiziZemin }]}>
+              <Text style={styles.kucukEtiket}>İsraf</Text>
+              <Sayac deger={ozet.israfSayisi} style={[styles.kucukSayi, { color: renk.kirmiziKoyu }]} />
+            </View>
+          </Giris>
+
+          <Giris sira={3}>
+            <BolumBasligi baslik="Miktar bazlı tüketim ve israf" />
+          </Giris>
+          {OLCULER.map((olcu, i) => {
+            const veri = ozet.olculer[olcu.id];
+            const toplam = veri.tuketilen + veri.israf;
+            const oran = toplam > 0 ? (veri.israf / toplam) * 100 : 0;
+            return (
+              <Giris sira={4 + i} key={olcu.id} style={styles.olcu}>
+                <View style={styles.olcuUst}>
+                  <View style={styles.olcuIkon}>
+                    <Ikon ad={olcu.ikon} boyut={20} renk={renk.orman} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.olcuBaslik}>{olcu.baslik}</Text>
+                    <Text style={styles.olcuAciklama}>{olcu.aciklama}</Text>
+                  </View>
+                  <Text style={[styles.olcuOran, oran > 0 && { color: renk.kirmiziKoyu }]}>{yuzdeYaz(oran)} israf</Text>
+                </View>
+                <ParcaliCubuk
+                  yukseklik={10}
+                  parcalar={[
+                    { deger: veri.tuketilen, renk: renk.taze },
+                    { deger: veri.israf, renk: renk.kirmizi },
                   ]}
                 />
-              </View>
-              <Text style={styles.note}>
-                Bu oran işlem sayısına göredir; farklı ölçü birimleri birbirine eklenmez.
-              </Text>
-            </View>
-
-            <Text style={styles.sectionTitle}>Miktar bazlı tüketim ve israf</Text>
-            <Text style={styles.note}>
-              Ağırlık, hacim ve adet ayrı ayrı hesaplanır. Tüm zamanların kayıtları gösterilir.
-            </Text>
-
-            {OLCULER.map((olcu) => {
-              const veri = ozet.olculer[olcu.id];
-              const toplam = veri.tuketilen + veri.israf;
-              const oran = toplam > 0 ? (veri.israf / toplam) * 100 : 0;
-
-              return (
-                <View style={styles.card} key={olcu.id}>
-                  <Text style={styles.cardTitle}>{olcu.simge} {olcu.baslik}</Text>
-                  <Text style={styles.note}>{olcu.aciklama}</Text>
-                  <View style={styles.measureRow}>
-                    <View style={styles.measureColumn}>
-                      <Text style={styles.muted}>✓ Tüketilen</Text>
-                      <Text style={[styles.measureValue, styles.green]}>
-                        {miktarYaz(olcu.id, veri.tuketilen)}
-                      </Text>
-                    </View>
-                    <View style={styles.measureColumn}>
-                      <Text style={styles.muted}>🗑 İsraf</Text>
-                      <Text style={[styles.measureValue, styles.red]}>
-                        {miktarYaz(olcu.id, veri.israf)}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.muted}>Bu birimdeki israf payı</Text>
-                    <Text style={styles.bold}>%{oran.toFixed(1).replace('.', ',')}</Text>
-                  </View>
-                  <View style={styles.track}>
-                    <View
-                      style={[
-                        styles.trackFill,
-                        { width: `${oran}%` as `${number}%` },
-                      ]}
-                    />
-                  </View>
+                <View style={styles.olcuAlt}>
+                  <Text style={styles.olcuDeger}>
+                    <Text style={{ color: renk.tazeKoyu }}>● </Text>
+                    {miktarYaz(olcu.id, veri.tuketilen)} tüketildi
+                  </Text>
+                  <Text style={styles.olcuDeger}>
+                    <Text style={{ color: renk.kirmizi }}>● </Text>
+                    {miktarYaz(olcu.id, veri.israf)} israf
+                  </Text>
                 </View>
-              );
-            })}
+              </Giris>
+            );
+          })}
 
-            <Text style={styles.sectionTitle}>İsraf işlemlerinin kategorileri</Text>
-            <View style={styles.card}>
-              {ozet.kategoriler.length === 0 ? (
-                <Text style={styles.muted}>Henüz israf işlemi yok.</Text>
-              ) : (
-                ozet.kategoriler.map(([kategori, sayi]) => (
-                  <View style={styles.categoryRow} key={kategori}>
-                    <Text style={styles.categoryName}>{kategori}</Text>
-                    <Text style={styles.bold}>{sayi} işlem</Text>
+          <Giris sira={7}>
+            <BolumBasligi baslik="İsrafın kategorileri" />
+          </Giris>
+          <Giris sira={8} style={styles.kategoriKart}>
+            {ozet.kategoriler.length === 0 ? (
+              <View style={styles.temiz}>
+                <Ikon ad="kutlama" boyut={22} renk={renk.orman} />
+                <Text style={styles.temizYazi}>Henüz israf işlemi yok. Böyle devam!</Text>
+              </View>
+            ) : (
+              ozet.kategoriler.map(([kategori, sayi]) => (
+                <View key={kategori} style={styles.kategoriSatir}>
+                  <View style={styles.kategoriUst}>
+                    <Ikon
+                      ad={KATEGORI_IKONLARI[kategori as Kategori] ?? 'diger'}
+                      boyut={18}
+                      renk={renk.metinIkincil}
+                    />
+                    <Text style={styles.kategoriAd}>{kategori}</Text>
+                    <Text style={styles.kategoriSayi}>{sayi} işlem</Text>
                   </View>
-                ))
-              )}
-              <Text style={styles.note}>
-                Kategoriler miktara değil, israf işlem sayısına göre sıralanır.
-              </Text>
-            </View>
-
-            {gecmis.length === 0 && (
-              <Text style={styles.message}>
-                İlk tüketim veya israf kaydını oluşturduğunda analizler burada görünecek.
-              </Text>
+                  <IlerlemeCubugu oran={enCokKategori > 0 ? sayi / enCokKategori : 0} renk={renk.kirmizi} yukseklik={6} />
+                </View>
+              ))
             )}
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+            <Text style={styles.not}>Kategoriler miktara değil, israf işlem sayısına göre sıralanır.</Text>
+          </Giris>
+        </>
+      )}
+    </Ekran>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F5FAF5' },
-  content: { padding: 17, paddingBottom: 45, gap: 13 },
-  title: { fontSize: 25, fontWeight: '800', color: '#183D2A' },
-  subtitle: { fontSize: 14, lineHeight: 21, color: '#66786B' },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: '#183D2A', marginTop: 6 },
-  summaryRow: { flexDirection: 'row', gap: 7 },
-  smallCard: { backgroundColor: '#FFFFFF', borderRadius: 13, padding: 11, flex: 1, borderColor: '#E0E9E1', borderWidth: 1, gap: 5 },
-  muted: { fontSize: 12, color: '#6C796F' },
-  summaryValue: { fontSize: 23, fontWeight: '800', color: '#183D2A' },
-  green: { color: '#247A43' },
-  red: { color: '#B42318' },
-  card: { backgroundColor: '#FFFFFF', padding: 16, borderRadius: 16, borderWidth: 1, borderColor: '#E0E9E1', gap: 11 },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#203D2B' },
-  percent: { fontWeight: '800', fontSize: 18 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  track: { backgroundColor: '#E4EEE6', height: 9, overflow: 'hidden', borderRadius: 100 },
-  trackFill: { backgroundColor: '#D66C60', height: '100%', borderRadius: 100 },
-  measureRow: { flexDirection: 'row', gap: 10 },
-  measureColumn: { flex: 1, gap: 5 },
-  measureValue: { fontSize: 18, fontWeight: '800' },
-  bold: { fontSize: 13, color: '#213F2D', fontWeight: '700' },
-  note: { fontSize: 12, lineHeight: 18, color: '#77867B' },
-  categoryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 9, borderBottomColor: '#EFF2EF', borderBottomWidth: 1 },
-  categoryName: { fontSize: 14, flexShrink: 1, color: '#30483A' },
-  message: { fontSize: 13, lineHeight: 20, color: '#607366', textAlign: 'center', marginVertical: 15 },
-  error: { color: '#B42318' },
+  hero: { backgroundColor: renk.orman, borderRadius: kose.xl, padding: bosluk.xl, gap: bosluk.md, ...golge.belirgin },
+  heroEtiket: { ...yazi.etiket, fontSize: 11, color: renk.taze },
+  heroSatir: { flexDirection: 'row', alignItems: 'flex-end', gap: bosluk.md },
+  heroSayi: { fontSize: 56, lineHeight: 60, fontWeight: '800', letterSpacing: -2, color: renk.metinTers, fontVariant: ['tabular-nums'] },
+  heroYan: { ...yazi.kucuk, color: renk.metinTersIkincil, marginBottom: 10 },
+  yapraklar: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  heroNot: { fontSize: 12, lineHeight: 17, color: renk.metinTersIkincil },
+  ikili: { flexDirection: 'row', gap: bosluk.xs },
+  kucukKart: { flex: 1, borderRadius: kose.lg, padding: bosluk.md, gap: 2 },
+  kucukEtiket: { fontSize: 12, fontWeight: '600', color: renk.metinIkincil },
+  kucukSayi: { ...yazi.sayi, color: renk.metin },
+  olcu: { backgroundColor: renk.beyaz, borderRadius: kose.lg, padding: bosluk.md, gap: bosluk.sm, ...golge.yumusak },
+  olcuUst: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm },
+  olcuIkon: { width: 40, height: 40, borderRadius: 13, backgroundColor: renk.nane, alignItems: 'center', justifyContent: 'center' },
+  olcuBaslik: { fontSize: 15, fontWeight: '700', color: renk.metin },
+  olcuAciklama: { fontSize: 12, color: renk.metinSoluk },
+  olcuOran: { fontSize: 13, fontWeight: '800', color: renk.metinIkincil, fontVariant: ['tabular-nums'] },
+  olcuAlt: { flexDirection: 'row', justifyContent: 'space-between', gap: bosluk.xs, flexWrap: 'wrap' },
+  olcuDeger: { fontSize: 13, color: renk.metin, fontWeight: '600' },
+  kategoriKart: { backgroundColor: renk.beyaz, borderRadius: kose.lg, padding: bosluk.md, gap: bosluk.md, ...golge.yumusak },
+  kategoriSatir: { gap: 6 },
+  kategoriUst: { flexDirection: 'row', alignItems: 'center', gap: bosluk.xs },
+  kategoriAd: { flex: 1, fontSize: 14, color: renk.metin, fontWeight: '600' },
+  kategoriSayi: { fontSize: 13, color: renk.metinIkincil, fontWeight: '700' },
+  temiz: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm },
+  temizYazi: { flex: 1, fontSize: 14, color: renk.metin },
+  not: { fontSize: 12, lineHeight: 17, color: renk.metinSoluk },
 });

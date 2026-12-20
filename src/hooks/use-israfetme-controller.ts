@@ -505,8 +505,9 @@ const barkodIsle = async (barkod: string) => {
   }
 };
 // Yeni ürün ekle.
-  const urunEkle = () => {
-    if (!yuklendi) return;
+  // Başarılıysa true döner (arayüz geri bildirimi için).
+  const urunEkle = (): boolean => {
+    if (!yuklendi) return false;
     const temizAd = urunAdi.trim();
     const duzenliTarih = tarihiDuzenle(tarih);
     const duzenliMiktar = miktariDuzenle(miktar);
@@ -515,27 +516,27 @@ const barkodIsle = async (barkod: string) => {
         'Hatalı bilgi',
         'Ürün adını ve geçerli bir tarih gir. Örnek: 25.10.2026'
       );
-      return;
+      return false;
     }
     if (duzenliMiktar === null) {
       Alert.alert(
         'Hatalı miktar',
         'Lütfen doğru formatta miktar giriniz. Örnek: 2 veya 2,5'
       );
-      return;
+      return false;
     }
     const duzenliSatinAlmaTarihi = satinAlindi ? tarihiDuzenle(satinAlmaTarihi) : null;
     if (satinAlindi && (duzenliSatinAlmaTarihi === null ||
       duzenliSatinAlmaTarihi > `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}-${String(new Date().getDate()).padStart(2,'0')}`)) {
       Alert.alert('Hatalı satın alma tarihi', 'Geçerli ve gelecekte olmayan bir satın alma tarihi gir.');
-      return;
+      return false;
     }
     const fiyatMetni = satinAlmaFiyati.trim().replace(',', '.');
     const fiyat = fiyatMetni === '' ? undefined : Number(fiyatMetni);
     if (satinAlindi && fiyat !== undefined &&
       (!/^\d+(?:[.]\d{1,2})?$/.test(fiyatMetni) || !Number.isFinite(fiyat) || fiyat < 0)) {
       Alert.alert('Hatalı fiyat', 'TL fiyatı boş bırak veya örneğin 49,90 gir.');
-      return;
+      return false;
     }
     const yeniUrun: Urun = {
       id: yeniId(),
@@ -563,6 +564,7 @@ const barkodIsle = async (barkod: string) => {
     setBirim('Adet');
     setSatinAlmaFiyati('');
     setSatinAlindi(false);
+    return true;
   };
 
   // Ürün silme: İşlem geçmişine eklemez.
@@ -701,8 +703,9 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setDuzenlemeBirimi('Adet');
   };
   // Düzenlemeyi kaydet.
-  const duzenlemeyiKaydet = () => {
-    if (!yuklendi || duzenlenenUrunId === null) return;
+  // Başarılıysa true döner.
+  const duzenlemeyiKaydet = (): boolean => {
+    if (!yuklendi || duzenlenenUrunId === null) return false;
     const temizAd = duzenlemeAdi.trim();
     const yeniTarih = tarihiDuzenle(duzenlemeTarihi);
     const yeniMiktar = miktariDuzenle(duzenlemeMiktari);
@@ -711,14 +714,14 @@ const yeniGecmisKaydi: GecmisKaydi = {
         'Hatalı bilgi',
         'Geçerli bir ürün adı ve tarih gir.'
       );
-      return;
+      return false;
     }
     if (yeniMiktar === null) {
       Alert.alert(
         'Hatalı miktar',
         'Lütfen doğru formatta miktar giriniz. Örnek: 2 veya 2,5'
       );
-      return;
+      return false;
     }
     setVeriler((onceki) => ({
       ...onceki,
@@ -736,6 +739,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
       ),
     }));
     duzenlemeyiIptal();
+    return true;
   };
 
   return {
