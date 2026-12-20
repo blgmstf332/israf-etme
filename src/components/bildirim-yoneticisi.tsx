@@ -10,6 +10,8 @@ import {
   View
 } from 'react-native';
 
+import { verileriDuzenle } from '@/utils/urun-veri-modeli';
+
 const TERCIH_KEY = 'israfetme_bildirim_aktif_v1';
 const KANAL_ID = 'israfetme-son-tarih';
 
@@ -20,16 +22,46 @@ type Urun = {
   id: string;
   ad: string;
   sonTarih: string;
+  // Birden fazla profil varsa bildirimde profil adı gösterilir.
+  etiket?: string;
 };
+
+// Aktif olmayan profillerin kayıt anahtarları.
+export type BildirimKaynagi = { etiket: string; veriAnahtari: string };
 
 type Props = {
   urunler: Urun[];
   yuklendi: boolean;
+  profilEtiketi?: string;
+  digerKaynaklar?: BildirimKaynagi[];
 };
+
+// Diğer profillerin ürünlerini okur; okunamayan profil atlanır.
+async function tumUrunleriTopla(
+  urunler: Urun[],
+  profilEtiketi: string | undefined,
+  digerKaynaklar: BildirimKaynagi[]
+): Promise<Urun[]> {
+  const sonuc: Urun[] = urunler.map((u) => ({ ...u, etiket: profilEtiketi }));
+  for (const kaynak of digerKaynaklar) {
+    try {
+      const kayit = await Storage.getItem(kaynak.veriAnahtari);
+      if (kayit === null) continue;
+      const veri = verileriDuzenle(JSON.parse(kayit));
+      for (const u of veri.urunler) {
+        sonuc.push({ id: u.id, ad: u.ad, sonTarih: u.sonTarih, etiket: kaynak.etiket });
+      }
+    } catch (hata) {
+      console.error('Profil bildirimleri okunamadı:', hata);
+    }
+  }
+  return sonuc;
+}
 
 type Plan = {
   anahtar: string;
   urunAdi: string;
+  etiket?: string;
   kacGunOnce: number;
   tarih: Date;
 };
@@ -100,11 +132,13 @@ function planlariOlustur(urunler: Urun[]): Map<string, Plan> {
         urun.sonTarih,
         kacGunOnce,
         bildirimTarihi.getTime(),
+        ...(urun.etiket ? [urun.etiket] : []),
       ].join('|');
 
       sonuc.set(anahtar, {
         anahtar,
         urunAdi: urun.ad,
+        etiket: urun.etiket,
         kacGunOnce,
         tarih: bildirimTarihi,
       });
@@ -166,6 +200,10 @@ async function planlariEsitle(
         'İsraf etmeden değerlendir!';
     }
 
+    if (plan.etiket) {
+      baslik = `${plan.etiket} · ${baslik}`;
+    }
+
     await Notifications.scheduleNotificationAsync({
       content: {
         title: baslik,
@@ -189,7 +227,11 @@ async function planlariEsitle(
 export function BildirimYoneticisi({
   urunler,
   yuklendi,
+  profilEtiketi,
+  digerKaynaklar = [],
 }: Props) {
+  // Kaynak listesi her çizimde yeniden oluşmasın diye metne çevrilir.
+  const kaynakImzasi = JSON.stringify(digerKaynaklar);
   const [hazir, setHazir] = useState(false);
   const [etkin, setEtkin] = useState(false);
   const [mesgul, setMesgul] = useState(false);
@@ -252,7 +294,12 @@ export function BildirimYoneticisi({
           }
         }
 
-        const sayi = await planlariEsitle(urunler, etkin);
+        const tumUrunler = await tumUrunleriTopla(
+          urunler,
+          profilEtiketi,
+          JSON.parse(kaynakImzasi) as BildirimKaynagi[]
+        );
+        const sayi = await planlariEsitle(tumUrunler, etkin);
 
         setPlanSayisi(sayi);
         setHata('');
@@ -262,7 +309,7 @@ export function BildirimYoneticisi({
       console.error('Bildirimler planlanamadı:', error);
       setHata('Hatırlatmalar güncellenirken hata oluştu.');
     });
-  }, [hazir, yuklendi, urunler, etkin]);
+  }, [hazir, yuklendi, urunler, etkin, profilEtiketi, kaynakImzasi]);
 
   // Bildirim iznini kullanıcı isterse talep et.
   const bildirimleriAc = async () => {

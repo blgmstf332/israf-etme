@@ -3,7 +3,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useRef,
   useState,
   type Dispatch,
   type PropsWithChildren,
@@ -32,9 +31,21 @@ type UygulamaContextDegeri = {
 const UygulamaContext =
   createContext<UygulamaContextDegeri | null>(null);
 
+// Tüm profiller için ortak yazma kuyruğu. Profil değişince sağlayıcı
+// yeniden oluşturulsa da bekleyen yazmalar sırayla tamamlanır.
+export const kayitKuyrugu: { current: Promise<void> } = {
+  current: Promise.resolve(),
+};
+
+type Props = PropsWithChildren<{
+  // Aktif profilin stok ve geçmiş anahtarı.
+  veriAnahtari?: string;
+}>;
+
 export function UygulamaProvider({
   children,
-}: PropsWithChildren) {
+  veriAnahtari = STORAGE_KEY,
+}: Props) {
   const [veriler, setVeriler] =
     useState<UygulamaVerisi>({
       urunler: [],
@@ -48,8 +59,7 @@ export function UygulamaProvider({
 
   const [alisverisRevizyonu, setAlisverisRevizyonu] = useState(0);
 
-  const kayitSirasi =
-    useRef<Promise<void>>(Promise.resolve());
+  const kayitSirasi = kayitKuyrugu;
 
   // Mevcut SQLite anahtarından stok ve geçmiş kayıtlarını oku.
   // Önceki sürümden gelen kayıtlar için geçiş desteğini koru.
@@ -58,15 +68,18 @@ export function UygulamaProvider({
 
     async function verileriYukle() {
       try {
+        // Önceki profilin bekleyen yazmalarını bekle.
+        await kayitSirasi.current.catch(() => {});
+
         const yeniKayit =
-          await Storage.getItem(STORAGE_KEY);
+          await Storage.getItem(veriAnahtari);
 
         if (!aktif) return;
 
         if (yeniKayit !== null) {
           const veri: unknown = JSON.parse(yeniKayit);
           setVeriler(verileriDuzenle(veri));
-        } else {
+        } else if (veriAnahtari === STORAGE_KEY) {
           const eskiKayit =
             await Storage.getItem(ESKI_STORAGE_KEY);
 
@@ -83,6 +96,7 @@ export function UygulamaProvider({
             satinAlmalar: [],
           });
         }
+        // Yeni profillerin kaydı yoksa boş veriyle başlanır.
 
         setYuklendi(true);
       } catch (hata) {
@@ -103,7 +117,7 @@ export function UygulamaProvider({
     return () => {
       aktif = false;
     };
-  }, []);
+  }, [kayitSirasi, veriAnahtari]);
 
   // Mevcut uygulamadaki yazma kuyruğunu koru.
   useEffect(() => {
@@ -114,7 +128,7 @@ export function UygulamaProvider({
     kayitSirasi.current = kayitSirasi.current
       .catch(() => {})
       .then(() =>
-        Storage.setItem(STORAGE_KEY, kaydedilecekVeri)
+        Storage.setItem(veriAnahtari, kaydedilecekVeri)
       );
 
     kayitSirasi.current.catch((hata) => {
@@ -125,7 +139,7 @@ export function UygulamaProvider({
         'Değişiklikler kaydedilemedi.'
       );
     });
-  }, [veriler, yuklendi]);
+  }, [kayitSirasi, veriAnahtari, veriler, yuklendi]);
 
   return (
     <UygulamaContext.Provider

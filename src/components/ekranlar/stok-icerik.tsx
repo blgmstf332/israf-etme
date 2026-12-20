@@ -1,5 +1,6 @@
 import { ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { DolapSecici } from '@/components/dolap-secici';
 import { SonTarihRozeti } from '@/components/son-tarih-rozeti';
 import { modernStyles } from '@/styles/modern-ui';
 import { styles } from '@/styles/israfetme-styles';
@@ -25,7 +26,12 @@ export function StokIcerik({ c }: { c: Controller }) {
     urunTamamla, duzenlemeyiBaslat, urunSil,
     satinAlindi, setSatinAlindi, satinAlmaTarihi, setSatinAlmaTarihi,
     satinAlmaFiyati, setSatinAlmaFiyati, satinAlmalar,
+    dolaplar, dolapFiltresi, setDolapFiltresi, eklenecekDolapId,
+    setSecilenDolapId, duzenlemeDolapId, setDuzenlemeDolapId, dolapIdBul,
   } = c;
+  const cokluDolap = dolaplar.length > 1;
+  const dolapAdi = (id: string | undefined) =>
+    dolaplar.find((d) => d.id === id)?.ad ?? '';
 
   return (
     <>
@@ -68,6 +74,16 @@ export function StokIcerik({ c }: { c: Controller }) {
           value={tarih}
           onChangeText={setTarih}
         />
+        {cokluDolap && (
+          <>
+            <Text style={[styles.label, modernStyles.etiket]}>Dolap</Text>
+            <DolapSecici
+              dolaplar={dolaplar}
+              secili={eklenecekDolapId}
+              onSec={setSecilenDolapId}
+            />
+          </>
+        )}
         <Text style={[styles.label, modernStyles.etiket]}>Kategori</Text>
         <ScrollView
           horizontal
@@ -184,6 +200,18 @@ export function StokIcerik({ c }: { c: Controller }) {
   value={aramaMetni}
   onChangeText={setAramaMetni}
 />
+{/* Dolap filtresi (birden fazla dolap varsa) */}
+{cokluDolap && (
+  <>
+    <Text style={[styles.label, modernStyles.etiket]}>Dolaba Göre Filtrele</Text>
+    <DolapSecici
+      dolaplar={dolaplar}
+      secili={dolapFiltresi}
+      onSec={setDolapFiltresi}
+      tumuSecenegi
+    />
+  </>
+)}
 {/* Kategori filtreleri */}
 <Text style={[styles.label, modernStyles.etiket]}>Kategoriye Göre Filtrele</Text>
 <ScrollView
@@ -278,6 +306,16 @@ export function StokIcerik({ c }: { c: Controller }) {
                       onChangeText={setDuzenlemeTarihi}
                       placeholder="GG.AA.YYYY"
                     />
+                    {cokluDolap && (
+                      <>
+                        <Text style={[styles.label, modernStyles.etiket]}>Dolap</Text>
+                        <DolapSecici
+                          dolaplar={dolaplar}
+                          secili={duzenlemeDolapId}
+                          onSec={setDuzenlemeDolapId}
+                        />
+                      </>
+                    )}
                     <Text style={[styles.label, modernStyles.etiket]}>Kategori</Text>
                     <ScrollView
                       horizontal
@@ -372,6 +410,7 @@ export function StokIcerik({ c }: { c: Controller }) {
                     </View>
                     <Text style={styles.categoryText}>
                       {urun.kategori}
+                      {cokluDolap ? ` · ${dolapAdi(dolapIdBul(urun))}` : ''}
                     </Text>
                     <Text style={styles.quantityText}>
                       Miktar: {miktariGoster(urun.miktar)} {urun.birim}

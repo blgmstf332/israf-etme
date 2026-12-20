@@ -10,10 +10,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useRouter } from 'expo-router';
+
+import { useProfil } from '@/context/profil-context';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 
 export default function AyarlarSayfasi() {
   const c = useIsrafetmeController();
+  const router = useRouter();
+  const { aktifProfil } = useProfil();
   const surum = Constants.expoConfig?.version ?? 'Bilinmiyor';
   const islemKilitli = !c.yuklendi || c.yuklemeHatasi || c.yedeklemeMesgul;
 
@@ -37,6 +42,17 @@ export default function AyarlarSayfasi() {
             <Text style={styles.badge}>📦 {c.urunler.length} stok ürünü</Text>
             <Text style={styles.badge}>📊 {c.gecmis.length} işlem</Text>
           </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>👤 Profiller ve Dolaplar</Text>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Aktif profil: {aktifProfil.ad}</Text>
+          <Text style={styles.description}>
+            Evdeki her kişi için ayrı profil, her profil için birden fazla dolap oluştur.
+          </Text>
+          <TouchableOpacity style={styles.secondaryButton} onPress={() => router.push('/profiller')}>
+            <Text style={styles.secondaryText}>Profilleri ve Dolapları Yönet</Text>
+          </TouchableOpacity>
         </View>
 
         <Text style={styles.sectionTitle}>🔔 Bildirimler</Text>

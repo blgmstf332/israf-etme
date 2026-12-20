@@ -20,6 +20,8 @@ export type Urun = {
   miktar: number;
   birim: Birim;
   eklenmeTarihi?: string;
+  // Ürünün bulunduğu dolap. Yoksa profilin varsayılan dolabı.
+  dolapId?: string;
 };
 // YENİ: Bir ürünün nasıl değerlendirildiğini tutar.
 export type IslemTuru = 'tuketildi' | 'israf';
@@ -61,6 +63,7 @@ export type SatinAlmaKaydi = {
   satinAlmaTarihi: string; // YYYY-MM-DD
   sonTarih: string;
   toplamFiyat?: number; // TL; yoksa bilinmiyor
+  dolapId?: string;
 };
 export type UygulamaVerisi = {
   urunler: Urun[];
@@ -270,6 +273,10 @@ export function kayitlariDuzenle(veri: unknown): Urun[] {
         Number.isFinite(Date.parse(urun.eklenmeTarihi))
           ? urun.eklenmeTarihi
           : undefined,
+      dolapId:
+        typeof urun.dolapId === 'string' && urun.dolapId.length > 0
+          ? urun.dolapId
+          : undefined,
     };
   });
 }
@@ -331,7 +338,8 @@ export function satinAlmalariDuzenle(veri: unknown): SatinAlmaKaydi[] {
     return { id: n.id, urunId: n.urunId, ad: n.ad,
       satinAlmaTarihi: n.satinAlmaTarihi, sonTarih: n.sonTarih,
       miktar: n.miktar, birim, kategori,
-      toplamFiyat: n.toplamFiyat as number | undefined };
+      toplamFiyat: n.toplamFiyat as number | undefined,
+      dolapId: typeof n.dolapId === 'string' && n.dolapId.length > 0 ? n.dolapId : undefined };
   });
 }
 // YENİ: Kaydedilen uygulama verisini doğrular.

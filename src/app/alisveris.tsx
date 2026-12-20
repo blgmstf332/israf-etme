@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { AlisverisEkrani } from '@/components/alisveris-ekrani';
+import { useProfil } from '@/context/profil-context';
 import { useUygulama } from '@/context/uygulama-context';
 import { yeniId } from '@/utils/urun-veri-modeli';
 
@@ -18,6 +19,7 @@ export default function AlisverisSayfasi() {
     setVeriler,
     alisverisRevizyonu,
   } = useUygulama();
+  const { aktifProfil, dolapFiltresi } = useProfil();
 
   return (
     <View style={styles.container}>
@@ -27,6 +29,7 @@ export default function AlisverisSayfasi() {
         key={alisverisRevizyonu}
         visible={true}
         onClose={() => router.back()}
+        depoAnahtari={aktifProfil.alisverisAnahtari}
         stokUrunleri={veriler.urunler}
         onStogaAktar={(urun) => {
           setVeriler((onceki) => ({
@@ -36,6 +39,8 @@ export default function AlisverisSayfasi() {
               {
                 id: yeniId(),
                 ...urun,
+                // Stok ekranında bir dolap seçiliyse oraya eklenir.
+                dolapId: dolapFiltresi === 'tumu' ? undefined : dolapFiltresi,
                 eklenmeTarihi: new Date().toISOString(),
               },
             ],

@@ -4,18 +4,41 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import Storage from 'expo-sqlite/kv-store';
 
-// Alışveriş ekranımızın kullandığı kayıt anahtarı.
+import {
+  DOLAP_TURLERI,
+  type DolapTuru,
+} from '@/utils/profil-modeli';
+
+// Varsayılan (ilk profil) alışveriş anahtarı.
 export const ALISVERIS_STORAGE_KEY = 'israfetme_alisveris_v1';
 
 // Yalnızca kendi uygulamamızın yedeklerini kabul edeceğiz.
 const YEDEK_TIPI = 'israfetme-tam-yedek';
-const YEDEK_SURUMU = 1;
+// 2: profil adı ve dolaplar eklendi. 1 numaralı yedekler okunmaya devam eder.
+const YEDEK_SURUMU = 2;
+const DESTEKLENEN_SURUMLER = [1, 2];
 const MAKSIMUM_DOSYA_BOYUTU = 5 * 1024 * 1024;
+
+export type YedekDolabi = { id: string; ad: string; tur: DolapTuru };
 
 export type YedekIcerigi = {
   stokVeGecmis: unknown;
   alisverisKaydi: string | null;
+  profilAdi?: string;
+  dolaplar: YedekDolabi[];
 };
+
+// Eski yedeklerde dolap yoktur; bozuk kayıtlar atlanır.
+function dolaplariOku(veri: unknown): YedekDolabi[] {
+  if (!Array.isArray(veri)) return [];
+  return veri.flatMap((d: unknown) => {
+    const k = (d ?? {}) as Record<string, unknown>;
+    if (typeof k.id !== 'string' || typeof k.ad !== 'string') return [];
+    if (k.id.length === 0 || k.ad.trim().length === 0) return [];
+    const tur = DOLAP_TURLERI.find((t) => t.value === k.tur)?.value ?? 'diger';
+    return [{ id: k.id, ad: k.ad.trim().slice(0, 40), tur }];
+  });
+}
 
 // Alışveriş kaydını orijinal biçimiyle saklıyoruz.
 // Böylece mevcut alışveriş veri yapısını değiştirmiyoruz.
@@ -36,7 +59,9 @@ function alisverisKaydiniDogrula(kayit: string | null) {
 
 // 1. Yedek dosyası oluştur ve paylaş.
 export async function yedekOlustur(
-  stokVeGecmis: unknown
+  stokVeGecmis: unknown,
+  alisverisAnahtari: string = ALISVERIS_STORAGE_KEY,
+  profil?: { ad: string; dolaplar: YedekDolabi[] }
 ): Promise<void> {
   const paylasimVar = await Sharing.isAvailableAsync();
 
@@ -44,9 +69,7 @@ export async function yedekOlustur(
     throw new Error('Bu cihazda dosya paylaşımı kullanılamıyor.');
   }
 
-  const alisverisKaydi = await Storage.getItem(
-    ALISVERIS_STORAGE_KEY
-  );
+  const alisverisKaydi = await Storage.getItem(alisverisAnahtari);
 
   alisverisKaydiniDogrula(alisverisKaydi);
 
@@ -56,6 +79,8 @@ export async function yedekOlustur(
     olusturulmaTarihi: new Date().toISOString(),
     stokVeGecmis,
     alisverisKaydi,
+    profilAdi: profil?.ad,
+    dolaplar: profil?.dolaplar ?? [],
   };
 
   const icerik = JSON.stringify(yedek, null, 2);
@@ -121,7 +146,7 @@ export async function yedekDosyasiSec():
 
   if (
     yedek.tip !== YEDEK_TIPI ||
-    yedek.surum !== YEDEK_SURUMU
+    !DESTEKLENEN_SURUMLER.includes(yedek.surum as number)
   ) {
     throw new Error(
       'Bu dosya desteklenen bir İsrafEtme yedeği değil.'
@@ -142,5 +167,7 @@ export async function yedekDosyasiSec():
   return {
     stokVeGecmis: yedek.stokVeGecmis,
     alisverisKaydi,
+    profilAdi: typeof yedek.profilAdi === 'string' ? yedek.profilAdi : undefined,
+    dolaplar: dolaplariOku(yedek.dolaplar),
   };
 }
