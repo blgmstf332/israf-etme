@@ -1,6 +1,6 @@
 // Ürün formu için yalnızca giriş kolaylığı sağlayan yardımcılar.
 // Doğrulama yine urun-veri-modeli içindeki tarihiDuzenle / miktariDuzenle ile yapılır.
-import { miktariDuzenle, miktariGoster, type Birim } from './urun-veri-modeli';
+import { miktariDuzenle, miktariGoster, type Birim, type Kategori } from './urun-veri-modeli';
 
 // Yazılan rakamları GG.AA.YYYY biçimine getirir (noktaları otomatik ekler).
 export function tarihMaskesi(giris: string): string {
@@ -53,3 +53,14 @@ export function tarihOnizleme(iso: string, gun: number | null): string {
   if (gun === 1) return `Yarın · ${metin}`;
   return `${gun} gün sonra · ${metin}`;
 }
+
+// Barkodla eklenen ürünler için kategoriye göre önerilen raf ömrü (gün).
+// Yalnızca başlangıç önerisidir; kullanıcı ambalajdaki tarihle değiştirmelidir.
+export const ONERILEN_RAF_OMRU: Record<Kategori, number> = {
+  'Süt Ürünleri': 7,
+  'Sebze & Meyve': 5,
+  'Et & Balık': 2,
+  'Bakliyat & Tahıl': 180,
+  İçecek: 90,
+  Diğer: 30,
+};

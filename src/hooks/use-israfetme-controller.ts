@@ -33,6 +33,7 @@ import {
   yedekDosyasiSec,
   yedekOlustur,
 } from '@/utils/yedekleme';
+import { gunSonrasi, ONERILEN_RAF_OMRU } from '@/utils/form-yardimcilari';
 
 export function useIsrafetmeController() {
   const {
@@ -52,6 +53,8 @@ const [barkodAraniyor, setBarkodAraniyor] =
   useState(false);
 const [sonOkunanBarkod, setSonOkunanBarkod] =
   useState('');
+// Barkoddan önerilen son tüketim tarihi (GG.AA.YYYY). Kullanıcı değiştirene kadar uyarı gösterilir.
+const [onerilenTarih, setOnerilenTarih] = useState<string | null>(null);
   const [tarih, setTarih] = useState('');
   const [kategori, setKategori] = useState<Kategori>('Diğer');
   const [miktar, setMiktar] = useState('1');
@@ -484,13 +487,39 @@ const barkodIsle = async (barkod: string) => {
       return;
     }
 
-    // Mevcut ürün ekleme formuna ürün adını yaz.
+    // Mevcut ürün ekleme formunu bulunan bilgilerle doldur.
     setUrunAdi(bulunanUrun.ad);
+    if (bulunanUrun.miktar !== undefined && bulunanUrun.birim) {
+      setMiktar(miktariGoster(bulunanUrun.miktar));
+      setBirim(bulunanUrun.birim);
+    }
+    if (bulunanUrun.kategori) setKategori(bulunanUrun.kategori);
+
+    // Son tüketim tarihi ambalaja özgüdür ve veri tabanında yoktur;
+    // tarih boşsa kategoriye göre düzenlenebilir bir öneri yaz.
+    const oneriKategorisi = bulunanUrun.kategori ?? kategori;
+    let tarihOnerildi = false;
+    if (tarih.trim() === '') {
+      const oneri = gunSonrasi(ONERILEN_RAF_OMRU[oneriKategorisi]);
+      setTarih(oneri);
+      setOnerilenTarih(oneri);
+      tarihOnerildi = true;
+    }
+
+    const bulunanlar = [
+      bulunanUrun.miktar !== undefined && bulunanUrun.birim
+        ? `Miktar: ${miktariGoster(bulunanUrun.miktar)} ${bulunanUrun.birim}`
+        : null,
+      bulunanUrun.kategori ? `Kategori: ${bulunanUrun.kategori}` : null,
+    ].filter(Boolean);
 
     Alert.alert(
       'Ürün Bulundu',
       bulunanUrun.ad +
-        '\n\nSon tüketim tarihini ve miktarı kontrol ederek ürünü ekleyebilirsin.'
+        (bulunanlar.length > 0 ? '\n' + bulunanlar.join('\n') : '') +
+        (tarihOnerildi
+          ? '\n\nSon tüketim tarihi tahmini olarak dolduruldu. Lütfen ambalajdaki tarihle değiştir.'
+          : '\n\nSon tüketim tarihini ve miktarı kontrol ederek ürünü ekleyebilirsin.')
     );
   } catch (hata) {
     console.error('Barkod sorgulama hatası:', hata);
@@ -564,6 +593,7 @@ const barkodIsle = async (barkod: string) => {
     setBirim('Adet');
     setSatinAlmaFiyati('');
     setSatinAlindi(false);
+    setOnerilenTarih(null);
     return true;
   };
 
@@ -755,6 +785,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setBarkodAcik,
     barkodAraniyor,
     sonOkunanBarkod,
+    onerilenTarih,
     tarih,
     setTarih,
     kategori,

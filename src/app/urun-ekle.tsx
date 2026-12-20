@@ -180,6 +180,14 @@ export default function UrunEkleEkrani() {
                 );
               })}
             </CipSirasi>
+            {!duzenlemeModu && c.onerilenTarih !== null && f.tarih === c.onerilenTarih && (
+              <Animated.View entering={FadeIn.duration(250)} style={styles.oneriKutu} accessibilityLiveRegion="polite">
+                <Ikon ad="uyari" boyut={16} renk={renk.amberKoyu} />
+                <Text style={styles.oneriYazi}>
+                  Bu tarih {f.kategori} için tahmini bir öneridir. Ambalajdaki son tüketim tarihini girmeyi unutma.
+                </Text>
+              </Animated.View>
+            )}
             {isoTarih && (
               <Animated.View
                 key={isoTarih}
@@ -377,6 +385,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: kose.md,
   },
+  oneriKutu: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: kose.md,
+    backgroundColor: renk.amberZemin,
+  },
+  oneriYazi: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: renk.amberKoyu },
   onizlemeYazi: { fontSize: 13, fontWeight: '700', flex: 1 },
   kategoriIzgara: { flexDirection: 'row', flexWrap: 'wrap', gap: bosluk.xs },
   kategoriKutu: {
