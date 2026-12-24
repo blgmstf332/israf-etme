@@ -1,16 +1,22 @@
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Basilabilir, Buton, Cip } from '@/tasarim/bilesenler';
+import { Ikon } from '@/tasarim/ikon';
+import { bosluk, kose, renk, yazi } from '@/tasarim/tema';
 
 import {
   ISRAF_NEDENLERI,
@@ -46,18 +52,21 @@ export function MiktarIslemiModal({
     useState<IsrafNedeni | null>(null);
   const [hata, setHata] = useState('');
 
-  // Pencere açıldığında alanları sıfırla.
-  useEffect(() => {
+  // Pencere açıldığında alanları sıfırla (render sırasında, efekt olmadan).
+  const pencereAnahtari = urun && islem ? `${urun.id}|${urun.miktar}|${islem}` : null;
+  const [oncekiAnahtar, setOncekiAnahtar] = useState<string | null>(null);
+  if (pencereAnahtari !== oncekiAnahtar) {
+    setOncekiAnahtar(pencereAnahtari);
     if (urun && islem) {
-      setMiktarMetni(
-        String(urun.miktar).replace('.', ',')
-      );
+      setMiktarMetni(String(urun.miktar).replace('.', ','));
       setSecilenNeden(null);
       setHata('');
     }
-  }, [urun?.id, urun?.miktar, islem]);
+  }
 
   const israfMi = islem === 'israf';
+  const insets = useSafeAreaInsets();
+  const vurgu = israfMi ? renk.kirmiziKoyu : renk.orman;
 
   const onayla = () => {
     if (!urun || !islem) return;
@@ -104,45 +113,38 @@ export function MiktarIslemiModal({
       visible={urun !== null && islem !== null}
       transparent
       animationType="fade"
+      statusBarTranslucent
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
         style={styles.overlay}
-        behavior={
-          Platform.OS === 'ios'
-            ? 'padding'
-            : undefined
-        }
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={styles.card}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator
-            nestedScrollEnabled
-          >
-            <Text style={styles.title}>
-              {israfMi
-                ? '🗑 İsraf Edildi'
-                : '✓ Tüketildi'}
-            </Text>
-
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Pencereyi kapat" />
+        <Animated.View
+          entering={SlideInDown.springify().damping(20).stiffness(180)}
+          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, bosluk.md) + bosluk.xs }]}
+        >
+          <View style={styles.tutamac} />
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} nestedScrollEnabled>
             {urun !== null && (
               <>
-                <Text style={styles.productName}>
-                  {urun.ad}
-                </Text>
+                <View style={styles.baslikSatiri}>
+                  <View style={[styles.baslikIkon, { backgroundColor: israfMi ? renk.kirmiziZemin : renk.nane }]}>
+                    <Ikon ad={israfMi ? 'geriDonusum' : 'onay'} boyut={24} renk={vurgu} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.title} accessibilityRole="header">
+                      {israfMi ? 'İsraf edildi' : 'Tüketildi'}
+                    </Text>
+                    <Text style={styles.productName} numberOfLines={1}>
+                      {urun.ad} · stokta {String(urun.miktar).replace('.', ',')} {urun.birim}
+                    </Text>
+                  </View>
+                </View>
 
-                <Text style={styles.stockText}>
-                  Mevcut stok: {urun.miktar} {urun.birim}
-                </Text>
-
-                <Text style={styles.label}>
-                  {israfMi
-                    ? 'İsraf edilen'
-                    : 'Tüketilen'} miktar
-                </Text>
-
-                <View style={styles.inputRow}>
+                <Text style={styles.label}>{israfMi ? 'İsraf edilen' : 'Tüketilen'} miktar</Text>
+                <View style={[styles.inputRow, hata !== '' && !israfMi && styles.inputHata]}>
                   <TextInput
                     style={styles.input}
                     value={miktarMetni}
@@ -152,238 +154,148 @@ export function MiktarIslemiModal({
                     }}
                     keyboardType="decimal-pad"
                     placeholder="Örn: 0,5"
+                    placeholderTextColor={renk.metinSoluk}
                     selectTextOnFocus
+                    accessibilityLabel={`${israfMi ? 'İsraf edilen' : 'Tüketilen'} miktar, ${urun.birim}`}
                   />
-
-                  <Text style={styles.unit}>
-                    {urun.birim}
-                  </Text>
+                  <Text style={styles.unit}>{urun.birim}</Text>
                 </View>
-
-                <Text style={styles.info}>
-                  Ürünün tamamını işlem yapmak
-                  istiyorsan miktarı değiştirmene
-                  gerek yok.
-                </Text>
+                <View style={styles.hizli}>
+                  <Cip
+                    etiket="Tamamı"
+                    secili={miktarMetni === String(urun.miktar).replace('.', ',')}
+                    onPress={() => {
+                      setMiktarMetni(String(urun.miktar).replace('.', ','));
+                      setHata('');
+                    }}
+                  />
+                  {urun.miktar > 1 && (
+                    <Cip
+                      etiket="Yarısı"
+                      secili={miktarMetni === String(urun.miktar / 2).replace('.', ',')}
+                      onPress={() => {
+                        setMiktarMetni(String(urun.miktar / 2).replace('.', ','));
+                        setHata('');
+                      }}
+                    />
+                  )}
+                  {urun.miktar > 1 && (
+                    <Cip
+                      etiket={`1 ${urun.birim}`}
+                      secili={miktarMetni === '1'}
+                      onPress={() => {
+                        setMiktarMetni('1');
+                        setHata('');
+                      }}
+                    />
+                  )}
+                </View>
 
                 {israfMi && (
                   <View style={styles.nedenAlani}>
-                    <Text style={styles.label}>
-                      İsraf nedeni *
-                    </Text>
-
-                    <Text style={styles.info}>
-                      Bu ürünü neden israf ettiğini
-                      seç.
-                    </Text>
-
-                    {ISRAF_NEDENLERI.map((neden) => {
-                      const secili =
-                        secilenNeden === neden.value;
-
-                      return (
-                        <TouchableOpacity
+                    <Text style={styles.label}>Neden israf oldu?</Text>
+                    <View style={styles.nedenler} accessibilityRole="radiogroup">
+                      {ISRAF_NEDENLERI.map((neden) => (
+                        <Cip
                           key={neden.value}
-                          style={[
-                            styles.nedenButonu,
-                            secili && styles.seciliNeden,
-                          ]}
+                          etiket={neden.label}
+                          secili={secilenNeden === neden.value}
+                          vurguRengi={renk.kirmiziKoyu}
                           onPress={() => {
                             setSecilenNeden(neden.value);
                             setHata('');
                           }}
-                          accessibilityRole="radio"
-                          accessibilityState={{
-                            selected: secili,
-                          }}
-                        >
-                          <Text
-                            style={[
-                              styles.nedenYazisi,
-                              secili &&
-                                styles.seciliNedenYazisi,
-                            ]}
-                          >
-                            {neden.label}
-                          </Text>
-
-                          <Text style={styles.secimIkonu}>
-                            {secili ? '●' : '○'}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                        />
+                      ))}
+                    </View>
                   </View>
                 )}
 
                 {hata !== '' && (
-                  <Text style={styles.error}>
-                    {hata}
-                  </Text>
+                  <Animated.View entering={FadeIn} style={styles.hataKutu} accessibilityLiveRegion="polite">
+                    <Ikon ad="uyari" boyut={16} renk={renk.kirmiziKoyu} />
+                    <Text style={styles.error}>{hata}</Text>
+                  </Animated.View>
                 )}
 
                 <View style={styles.buttons}>
-                  <TouchableOpacity
-                    style={[
-                      styles.button,
-                      styles.cancelButton,
-                    ]}
-                    onPress={onClose}
-                  >
-                    <Text style={styles.cancelText}>
-                      İptal
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity
-                    style={[
-                      styles.button,
-                      israfMi
-                        ? styles.wasteButton
-                        : styles.saveButton,
-                    ]}
+                  <Basilabilir onPress={onClose} style={styles.cancelButton} accessibilityLabel="İptal">
+                    <Text style={styles.cancelText}>İptal</Text>
+                  </Basilabilir>
+                  <Buton
+                    baslik="Kaydet"
+                    ikon="onay"
+                    tur={israfMi ? 'tehlike' : 'birincil'}
                     onPress={onayla}
-                  >
-                    <Text style={styles.saveText}>
-                      İşlemi Kaydet
-                    </Text>
-                  </TouchableOpacity>
+                    style={{ flex: 1 }}
+                  />
                 </View>
               </>
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    justifyContent: 'center',
-    padding: 22,
+  overlay: { flex: 1, backgroundColor: renk.ortu, justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: renk.krem,
+    borderTopLeftRadius: kose.xl,
+    borderTopRightRadius: kose.xl,
+    paddingHorizontal: bosluk.sayfa,
+    paddingTop: bosluk.xs,
+    maxHeight: '88%',
   },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 22,
-    maxHeight: '85%',
-    width: '100%',
+  tutamac: {
+    alignSelf: 'center',
+    width: 40,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: renk.cizgi,
+    marginBottom: bosluk.md,
   },
-  title: {
-    fontSize: 21,
-    fontWeight: 'bold',
-    color: '#222222',
-    marginBottom: 12,
-  },
-  productName: {
-    fontSize: 19,
-    fontWeight: 'bold',
-    color: '#247A43',
-    marginBottom: 6,
-  },
-  stockText: {
-    fontSize: 14,
-    color: '#666666',
-  },
-  label: {
-    fontSize: 15,
-    fontWeight: '600',
-    marginTop: 16,
-    marginBottom: 8,
-    color: '#333333',
-  },
+  baslikSatiri: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm, marginBottom: bosluk.xs },
+  baslikIkon: { width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  title: { ...yazi.baslik2, color: renk.metin },
+  productName: { fontSize: 14, color: renk.metinIkincil, marginTop: 2 },
+  label: { fontSize: 14, fontWeight: '700', color: renk.metin, marginTop: bosluk.md, marginBottom: bosluk.xs },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    backgroundColor: renk.beyaz,
+    borderRadius: kose.md,
+    borderWidth: 1.5,
+    borderColor: renk.cizgi,
+    paddingHorizontal: bosluk.md,
   },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#CDDCCF',
-    borderRadius: 10,
-    padding: 14,
-    fontSize: 18,
-    color: '#222222',
-  },
-  unit: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#247A43',
-  },
-  info: {
-    color: '#777777',
-    fontSize: 12,
-    lineHeight: 19,
-    marginTop: 8,
-  },
-  nedenAlani: {
-    marginTop: 12,
-    gap: 7,
-  },
-  nedenButonu: {
+  inputHata: { borderColor: renk.kirmizi },
+  input: { flex: 1, fontSize: 28, fontWeight: '800', color: renk.metin, paddingVertical: 12, fontVariant: ['tabular-nums'] },
+  unit: { fontSize: 16, fontWeight: '700', color: renk.metinIkincil },
+  hizli: { flexDirection: 'row', gap: bosluk.xs, marginTop: bosluk.sm, flexWrap: 'wrap' },
+  nedenAlani: { marginTop: bosluk.xs },
+  nedenler: { flexDirection: 'row', flexWrap: 'wrap', gap: bosluk.xs },
+  hataKutu: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: '#DDDDDD',
-    backgroundColor: '#FAFAFA',
-    borderRadius: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    gap: 8,
+    backgroundColor: renk.kirmiziZemin,
+    borderRadius: kose.sm,
+    padding: bosluk.sm,
+    marginTop: bosluk.md,
   },
-  seciliNeden: {
-    borderColor: '#247A43',
-    backgroundColor: '#EDF8EE',
-  },
-  nedenYazisi: {
-    flex: 1,
-    fontSize: 14,
-    color: '#333333',
-  },
-  seciliNedenYazisi: {
-    fontWeight: 'bold',
-    color: '#247A43',
-  },
-  secimIkonu: {
-    fontSize: 20,
-    color: '#247A43',
-    marginLeft: 10,
-  },
-  error: {
-    color: '#B42318',
-    fontSize: 13,
-    marginTop: 10,
-  },
-  buttons: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 20,
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
+  error: { flex: 1, color: renk.kirmiziKoyu, fontSize: 13, fontWeight: '600' },
+  buttons: { flexDirection: 'row', gap: bosluk.sm, marginTop: bosluk.lg },
   cancelButton: {
-    backgroundColor: '#EEEEEE',
+    minHeight: 52,
+    paddingHorizontal: bosluk.lg,
+    borderRadius: kose.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: renk.yuzeyIkincil,
   },
-  saveButton: {
-    backgroundColor: '#247A43',
-  },
-  wasteButton: {
-    backgroundColor: '#B42318',
-  },
-  cancelText: {
-    color: '#444444',
-    fontWeight: 'bold',
-  },
-  saveText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
+  cancelText: { color: renk.metin, fontWeight: '700', fontSize: 16 },
 });

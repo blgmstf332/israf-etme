@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 
+import { Ikon } from '@/tasarim/ikon';
+import { renk } from '@/tasarim/tema';
 
 
 export function KarsilamaEkrani() {
@@ -17,9 +19,9 @@ export function KarsilamaEkrani() {
   const [gorunsun, setGorunsun] = useState(true);
 
   // Animasyon değişkenleri
-  const saydamlik = useRef(new Animated.Value(1)).current;
-  const kuculme = useRef(new Animated.Value(1)).current;
-  const kayma = useRef(new Animated.Value(0)).current;
+  const [saydamlik] = useState(() => new Animated.Value(1));
+  const [kuculme] = useState(() => new Animated.Value(1));
+  const [kayma] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!gorunsun) return;
@@ -90,7 +92,7 @@ export function KarsilamaEkrani() {
     >
 
       <StatusBar
-        barStyle="dark-content"
+        barStyle="light-content"
       />
 
       <Animated.View
@@ -112,12 +114,12 @@ export function KarsilamaEkrani() {
           ]}
         >
 
-          <Text style={styles.leaf}>
-            🌿
-          </Text>
+          <View style={styles.logo}>
+            <Ikon ad="yaprak" boyut={44} renk={renk.taze} />
+          </View>
 
           <Text style={styles.heading}>
-            Unutma !
+            Unutma!
           </Text>
 
           <Text style={styles.message}>
@@ -140,56 +142,59 @@ export function KarsilamaEkrani() {
 
 // Karşılama ekranı tasarımı
 const styles = StyleSheet.create({
-
   fullScreen: {
     flex: 1,
-    backgroundColor: '#EAF5EC',
+    backgroundColor: renk.orman,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 30,
+    paddingHorizontal: 32,
   },
-
   content: {
     width: '100%',
     maxWidth: 370,
     alignItems: 'center',
   },
-
-  leaf: {
-    fontSize: 58,
-    marginBottom: 25,
+  logo: {
+    width: 96,
+    height: 96,
+    borderTopLeftRadius: 48,
+    borderBottomRightRadius: 48,
+    borderTopRightRadius: 14,
+    borderBottomLeftRadius: 14,
+    backgroundColor: renk.ormanAcik,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 32,
   },
-
   heading: {
-    fontSize: 34,
+    fontSize: 15,
     fontWeight: '800',
-    color: '#247A43',
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: renk.taze,
     textAlign: 'center',
+    marginBottom: 14,
+  },
+  message: {
+    fontSize: 26,
+    fontWeight: '700',
+    lineHeight: 34,
+    letterSpacing: -0.4,
+    color: renk.metinTers,
+    textAlign: 'center',
+  },
+  divider: {
+    width: 48,
+    height: 3,
+    backgroundColor: renk.taze,
+    borderRadius: 2,
+    marginTop: 36,
     marginBottom: 18,
   },
-
-  message: {
-    fontSize: 22,
-    fontWeight: '500',
-    lineHeight: 34,
-    color: '#263B2A',
-    textAlign: 'center',
-  },
-
-  divider: {
-    width: 80,
-    height: 3,
-    backgroundColor: '#86B89A',
-    borderRadius: 5,
-    marginTop: 32,
-    marginBottom: 22,
-  },
-
   appName: {
-    fontSize: 15,
-    fontWeight: '700',
-    letterSpacing: 4,
-    color: '#247A43',
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 5,
+    color: renk.metinTersIkincil,
   },
-
 });

@@ -1,17 +1,21 @@
+import { useProfil } from '@/context/profil-context';
 import { useUygulama } from '@/context/uygulama-context';
 import { israfKocuHesapla, KOC_ESIKLERI, type AylikOzet } from '@/utils/israf-kocu';
 import { miktariGoster } from '@/utils/urun-veri-modeli';
-import { ALISVERIS_STORAGE_KEY } from '@/utils/yedekleme';
 import { useRouter } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { KategoriKutusu } from '@/components/urun-karti';
+import { Basilabilir, BosDurum, Buton, Ekran, Giris, IkonButon, IlerlemeCubugu } from '@/tasarim/bilesenler';
+import { Ikon, type IkonAdi } from '@/tasarim/ikon';
+import { bosluk, golge, kose, renk, tazelikRenkleri, tazelikTuru, yazi } from '@/tasarim/tema';
 
 // Alışveriş listesinden sadece ürün adlarını okur (koç listeyi değiştirmez).
-async function alisverisAdlariniOku(): Promise<string[]> {
+async function alisverisAdlariniOku(anahtar: string): Promise<string[]> {
   try {
-    const kayit = await Storage.getItem(ALISVERIS_STORAGE_KEY);
+    const kayit = await Storage.getItem(anahtar);
     if (!kayit) return [];
     const veri: unknown = JSON.parse(kayit);
     if (!Array.isArray(veri)) return [];
@@ -39,24 +43,57 @@ function kalanMetni(gun: number): string {
   return `${gun} gün kaldı`;
 }
 
-function Kart({ baslik, children, vurgu }: { baslik: string; children: ReactNode; vurgu?: boolean }) {
+function Kart({
+  baslik,
+  ikon,
+  children,
+  ton = 'beyaz',
+  sira,
+}: {
+  baslik: string;
+  ikon: IkonAdi;
+  children: ReactNode;
+  ton?: 'beyaz' | 'amber' | 'nane';
+  sira: number;
+}) {
+  const zemin = ton === 'amber' ? renk.amberZemin : ton === 'nane' ? renk.nane : renk.beyaz;
+  const ikonZemin = ton === 'beyaz' ? renk.nane : renk.beyaz;
+  const ikonRengi = ton === 'amber' ? renk.amberKoyu : renk.orman;
   return (
-    <View style={[styles.kart, vurgu && styles.kartVurgu]} accessible accessibilityLabel={baslik}>
-      <Text style={styles.kartBaslik}>{baslik}</Text>
+    <Giris sira={sira} style={[styles.kart, { backgroundColor: zemin }, ton === 'beyaz' && golge.yumusak]}>
+      <View style={styles.kartUst} accessible accessibilityRole="header" accessibilityLabel={baslik}>
+        <View style={[styles.kartIkon, { backgroundColor: ikonZemin }]}>
+          <Ikon ad={ikon} boyut={18} renk={ikonRengi} />
+        </View>
+        <Text style={styles.kartBaslik}>{baslik}</Text>
+      </View>
       {children}
+    </Giris>
+  );
+}
+
+function Oneri({ metin }: { metin: string }) {
+  return (
+    <View style={styles.oneri}>
+      <Ikon ad="koc" boyut={15} renk={renk.amberKoyu} />
+      <Text style={styles.oneriYazi}>{metin}</Text>
     </View>
   );
 }
 
 function AyOzeti({ ozet }: { ozet: AylikOzet }) {
+  const toplam = ozet.tuketilen + ozet.israf;
   return (
     <View style={styles.ayKutu}>
-      <Text style={styles.ayAdi}>{ayAdi(ozet.ay)}</Text>
-      <Text style={styles.metin}>Tüketilen: {ozet.tuketilen} · İsraf: {ozet.israf}</Text>
-      <Text style={styles.metin}>İsraf oranı: {yuzde(ozet.oran)}</Text>
-      {ozet.israfTutari !== null && (
-        <Text style={styles.metin}>Fiyatı bilinen israf: {ozet.israfTutari.toLocaleString('tr-TR')} TL</Text>
-      )}
+      <View style={styles.aySatir}>
+        <Text style={styles.ayAdi}>{ayAdi(ozet.ay)}</Text>
+        <Text style={styles.ayOran}>{yuzde(ozet.oran)} israf</Text>
+      </View>
+      <IlerlemeCubugu oran={toplam > 0 ? ozet.israf / toplam : 0} renk={renk.kirmizi} zemin={renk.naneKoyu} yukseklik={6} />
+      <Text style={styles.kucuk}>
+        Tüketilen {ozet.tuketilen} · İsraf {ozet.israf}
+        {ozet.israfTutari !== null ? ` · Fiyatı bilinen israf ${ozet.israfTutari.toLocaleString('tr-TR')} TL` : ''}
+      </Text>
     </View>
   );
 }
@@ -64,17 +101,19 @@ function AyOzeti({ ozet }: { ozet: AylikOzet }) {
 export default function IsrafKocuEkrani() {
   const router = useRouter();
   const { veriler, yuklendi, alisverisRevizyonu } = useUygulama();
+  const { aktifProfil } = useProfil();
+  const alisverisAnahtari = aktifProfil.alisverisAnahtari;
   const [alisverisAdlari, setAlisverisAdlari] = useState<string[]>([]);
 
   useEffect(() => {
     let aktif = true;
-    void alisverisAdlariniOku().then((adlar) => {
+    void alisverisAdlariniOku(alisverisAnahtari).then((adlar) => {
       if (aktif) setAlisverisAdlari(adlar);
     });
     return () => {
       aktif = false;
     };
-  }, [alisverisRevizyonu]);
+  }, [alisverisAnahtari, alisverisRevizyonu]);
 
   const koc = useMemo(
     () =>
@@ -96,181 +135,221 @@ export default function IsrafKocuEkrani() {
     !koc.aylikRapor;
 
   return (
-    <SafeAreaView style={styles.sayfa} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.icerik}>
-        <TouchableOpacity
-          onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
-          style={styles.geri}
-          accessibilityRole="button">
-          <Text style={styles.geriYazi}>‹ Ana Sayfaya Dön</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.baslik} accessibilityRole="header">İsraf Koçu</Text>
-        <Text style={styles.altBaslik}>
+    <Ekran
+      ust={
+        <View style={styles.ust}>
+          <IkonButon
+            ikon="geri"
+            etiket="Geri dön"
+            onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
+          />
+        </View>
+      }>
+      <Giris sira={0} style={styles.hero}>
+        <View style={styles.heroIkon}>
+          <Ikon ad="koc" boyut={30} renk={renk.amber} />
+        </View>
+        <Text style={styles.heroBaslik} accessibilityRole="header">
+          İsraf Koçu
+        </Text>
+        <Text style={styles.heroAlt}>
           Kendi tüketim ve israf kayıtlarından çıkarılan, telefonunda hesaplanan öneriler.
         </Text>
+        <View style={styles.heroRozet}>
+          <Ikon ad="kilit" boyut={13} renk={renk.metinTers} />
+          <Text style={styles.heroRozetYazi}>Çevrimdışı · Veriler cihazında kalır</Text>
+        </View>
+      </Giris>
 
-        {!yuklendi ? (
-          <Text style={styles.metin}>Veriler yükleniyor…</Text>
-        ) : (
-          <>
-            {/* Önce bunu tüket: geçmiş gerektirmez */}
-            <Kart baslik="🍽️ Önce bunu tüket" vurgu={koc.onceTuket.length > 0}>
-              {koc.onceTuket.length === 0 ? (
-                <Text style={styles.metin}>
-                  Önümüzdeki {KOC_ESIKLERI.onceTuketGun} gün içinde süresi dolan ürünün yok. 👏
-                </Text>
-              ) : (
-                koc.onceTuket.map((o) => (
-                  <TouchableOpacity
+      {!yuklendi ? (
+        <BosDurum ikon="koc" baslik="Veriler yükleniyor…" />
+      ) : (
+        <>
+          {/* Önce bunu tüket: geçmiş gerektirmez */}
+          <Kart sira={1} baslik="Önce bunu tüket" ikon="kum" ton={koc.onceTuket.length > 0 ? 'amber' : 'nane'}>
+            {koc.onceTuket.length === 0 ? (
+              <Text style={styles.metin}>
+                Önümüzdeki {KOC_ESIKLERI.onceTuketGun} gün içinde süresi dolan ürünün yok. Harika!
+              </Text>
+            ) : (
+              koc.onceTuket.map((o) => {
+                const r = tazelikRenkleri[tazelikTuru(o.kalanGun)];
+                return (
+                  <Basilabilir
                     key={o.urun.id}
                     style={styles.satir}
-                    onPress={() => router.push(`/urun/${o.urun.id}`)}
-                    accessibilityRole="button">
-                    <View style={styles.satirUst}>
+                    olcek={0.985}
+                    onPress={() => router.push({ pathname: '/urun/[id]', params: { id: o.urun.id } })}
+                    accessibilityLabel={`${o.urun.ad}, ${kalanMetni(o.kalanGun)}. Detayları aç`}>
+                    <KategoriKutusu kategori={o.urun.kategori} boyut={40} />
+                    <View style={styles.esnek}>
                       <Text style={styles.urunAdi}>{o.urun.ad}</Text>
-                      <Text style={[styles.rozet, o.kalanGun < 0 ? styles.rozetKirmizi : styles.rozetTuruncu]}>
-                        {kalanMetni(o.kalanGun)}
+                      <Text style={styles.kucuk}>
+                        {miktariGoster(o.urun.miktar)} {o.urun.birim} · {o.urun.kategori}
                       </Text>
+                      {o.gecmisUyarisi && <Text style={styles.uyari}>{o.gecmisUyarisi}</Text>}
                     </View>
+                    <View style={[styles.rozet, { backgroundColor: r.zemin }]}>
+                      <Text style={[styles.rozetYazi, { color: r.metin }]}>{kalanMetni(o.kalanGun)}</Text>
+                    </View>
+                  </Basilabilir>
+                );
+              })
+            )}
+          </Kart>
+
+          {koc.acilmayaKalan > 0 && (
+            <Kart sira={2} baslik="Kişisel öneriler hazırlanıyor" ikon="kilit">
+              <Text style={styles.metin}>
+                Sana özel öneri için {koc.acilmayaKalan} tüketim veya israf kaydı daha gerekiyor. Ürünleri
+                “Tüketildi” ya da “İsraf” olarak işaretledikçe öneriler açılır.
+              </Text>
+              <IlerlemeCubugu oran={koc.toplamKayit / KOC_ESIKLERI.minToplamKayit} renk={renk.taze} yukseklik={10} />
+              <Text style={styles.kucuk}>
+                {koc.toplamKayit} / {KOC_ESIKLERI.minToplamKayit} kayıt
+              </Text>
+            </Kart>
+          )}
+
+          {koc.alisverisUyarilari.length > 0 && (
+            <Kart sira={3} baslik="Alışveriş listende dikkat" ikon="sepet" ton="amber">
+              {koc.alisverisUyarilari.map((u) => (
+                <View key={u.anahtar} style={styles.satirDikey}>
+                  <Text style={styles.urunAdi}>{u.ad}</Text>
+                  <Text style={styles.metin}>{u.gerekce}</Text>
+                  <Oneri metin={u.oneri} />
+                </View>
+              ))}
+              <Buton baslik="Alışveriş listesine git" ikon="sepet" kucuk onPress={() => router.push('/alisveris')} />
+            </Kart>
+          )}
+
+          {koc.urunUyarilari.length > 0 && (
+            <Kart sira={4} baslik="Tekrarlayan israf" ikon="geriDonusum">
+              {koc.urunUyarilari.slice(0, 5).map((u) => (
+                <View key={u.anahtar} style={styles.satirDikey}>
+                  <Text style={styles.urunAdi}>{u.ad}</Text>
+                  <Text style={styles.metin}>{u.gerekce}</Text>
+                  <Oneri metin={u.oneri} />
+                </View>
+              ))}
+            </Kart>
+          )}
+
+          {koc.gecKalma && (
+            <Kart sira={5} baslik="Geç fark etme" ikon="saat">
+              <Text style={styles.metin}>
+                Son {koc.gecKalma.incelenen} israfın {koc.gecKalma.sktSonrasi} tanesi son tüketim tarihinden sonra
+                kaydedildi.
+              </Text>
+              <Oneri metin={koc.gecKalma.oneri} />
+            </Kart>
+          )}
+
+          {(koc.kategoriIcgoruleri.length > 0 || koc.enSikNeden) && (
+            <Kart sira={6} baslik="Kategoriler ve nedenler" ikon="istatistik">
+              {koc.kategoriIcgoruleri.slice(0, 3).map((k) => (
+                <View key={k.kategori} style={styles.kategori}>
+                  <View style={styles.aySatir}>
+                    <Text style={styles.metinKalin}>{k.kategori}</Text>
                     <Text style={styles.kucuk}>
-                      {miktariGoster(o.urun.miktar)} {o.urun.birim} · {o.urun.kategori}
+                      {k.israf}/{k.toplam} israf · {yuzde(k.oran)}
                     </Text>
-                    {o.gecmisUyarisi && <Text style={styles.uyari}>⚠️ {o.gecmisUyarisi}</Text>}
-                  </TouchableOpacity>
-                ))
+                  </View>
+                  <IlerlemeCubugu oran={k.oran} renk={renk.kirmizi} yukseklik={6} />
+                </View>
+              ))}
+              {koc.enSikNeden && (
+                <Text style={styles.metin}>
+                  En sık israf nedenin: <Text style={styles.metinKalin}>{koc.enSikNeden.etiket}</Text> (
+                  {koc.enSikNeden.adet} kez)
+                </Text>
               )}
             </Kart>
+          )}
 
-            {koc.acilmayaKalan > 0 && (
-              <Kart baslik="🔒 Kişisel öneriler hazırlanıyor">
+          {koc.aylikRapor && (
+            <Kart sira={7} baslik="Aylık rapor" ikon="takvim">
+              <AyOzeti ozet={koc.aylikRapor.buAy} />
+              {koc.aylikRapor.oncekiAy && <AyOzeti ozet={koc.aylikRapor.oncekiAy} />}
+              {koc.aylikRapor.enCokAtilanlar.length > 0 && (
                 <Text style={styles.metin}>
-                  Koçun sana özel öneri verebilmesi için {koc.acilmayaKalan} tüketim veya israf kaydı daha
-                  gerekiyor. Ürünleri "Tüketildi" ya da "İsraf" olarak işaretledikçe öneriler açılır.
+                  Bu ay en çok atılan: {koc.aylikRapor.enCokAtilanlar.map((a) => `${a.ad} (${a.adet})`).join(', ')}
                 </Text>
-                <View style={styles.ilerlemeArka}>
-                  <View
-                    style={[
-                      styles.ilerleme,
-                      { width: `${Math.min(100, (koc.toplamKayit / KOC_ESIKLERI.minToplamKayit) * 100)}%` },
-                    ]}
-                  />
-                </View>
-                <Text style={styles.kucuk}>
-                  {koc.toplamKayit} / {KOC_ESIKLERI.minToplamKayit} kayıt
-                </Text>
-              </Kart>
-            )}
+              )}
+            </Kart>
+          )}
 
-            {koc.alisverisUyarilari.length > 0 && (
-              <Kart baslik="🛒 Alışveriş listende dikkat" vurgu>
-                {koc.alisverisUyarilari.map((u) => (
-                  <View key={u.anahtar} style={styles.satir}>
-                    <Text style={styles.urunAdi}>{u.ad}</Text>
-                    <Text style={styles.metin}>{u.gerekce}</Text>
-                    <Text style={styles.oneri}>💡 {u.oneri}</Text>
-                  </View>
-                ))}
-                <TouchableOpacity style={styles.buton} onPress={() => router.push('/alisveris')}>
-                  <Text style={styles.butonYazi}>Alışveriş Listesine Git ›</Text>
-                </TouchableOpacity>
-              </Kart>
-            )}
+          {kisiselIcerikYok && (
+            <Kart sira={8} baslik="Her şey yolunda" ikon="onayDaire" ton="nane">
+              <Text style={styles.metin}>Kayıtlarında tekrarlayan bir israf örüntüsü görünmüyor. Böyle devam!</Text>
+            </Kart>
+          )}
 
-            {koc.urunUyarilari.length > 0 && (
-              <Kart baslik="🔁 Tekrarlayan israf">
-                {koc.urunUyarilari.slice(0, 5).map((u) => (
-                  <View key={u.anahtar} style={styles.satir}>
-                    <Text style={styles.urunAdi}>{u.ad}</Text>
-                    <Text style={styles.metin}>{u.gerekce}</Text>
-                    <Text style={styles.oneri}>💡 {u.oneri}</Text>
-                  </View>
-                ))}
-              </Kart>
-            )}
-
-            {koc.gecKalma && (
-              <Kart baslik="⏰ Geç fark etme">
-                <Text style={styles.metin}>
-                  Son {koc.gecKalma.incelenen} israfın {koc.gecKalma.sktSonrasi} tanesi son tüketim
-                  tarihinden sonra kaydedildi.
-                </Text>
-                <Text style={styles.oneri}>💡 {koc.gecKalma.oneri}</Text>
-              </Kart>
-            )}
-
-            {(koc.kategoriIcgoruleri.length > 0 || koc.enSikNeden) && (
-              <Kart baslik="📂 Kategoriler ve nedenler">
-                {koc.kategoriIcgoruleri.slice(0, 3).map((k) => (
-                  <Text key={k.kategori} style={styles.metin}>
-                    {k.kategori}: {k.toplam} kaydın {k.israf} tanesi israf ({yuzde(k.oran)})
-                  </Text>
-                ))}
-                {koc.enSikNeden && (
-                  <Text style={styles.metin}>
-                    En sık israf nedenin: {koc.enSikNeden.etiket} ({koc.enSikNeden.adet} kez)
-                  </Text>
-                )}
-              </Kart>
-            )}
-
-            {koc.aylikRapor && (
-              <Kart baslik="📅 Aylık rapor">
-                <AyOzeti ozet={koc.aylikRapor.buAy} />
-                {koc.aylikRapor.oncekiAy && <AyOzeti ozet={koc.aylikRapor.oncekiAy} />}
-                {koc.aylikRapor.enCokAtilanlar.length > 0 && (
-                  <Text style={styles.metin}>
-                    Bu ay en çok atılan: {koc.aylikRapor.enCokAtilanlar.map((a) => `${a.ad} (${a.adet})`).join(', ')}
-                  </Text>
-                )}
-              </Kart>
-            )}
-
-            {kisiselIcerikYok && (
-              <Kart baslik="✅ Her şey yolunda">
-                <Text style={styles.metin}>
-                  Kayıtlarında tekrarlayan bir israf örüntüsü görünmüyor. Böyle devam!
-                </Text>
-              </Kart>
-            )}
-
-            <Text style={styles.dipnot}>
-              Koç yalnızca bu telefonda kaydettiğin verileri sayar; tahmin modeli veya dış veri kullanmaz.
-              Aynı ürünü farklı adlarla kaydetmek sonuçları etkiler. Ürüne özel uyarı için en az{' '}
-              {KOC_ESIKLERI.minUrunKaydi} kayıt gerekir.
-            </Text>
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+          <Text style={styles.dipnot}>
+            Koç yalnızca bu telefonda kaydettiğin verileri sayar; tahmin modeli veya dış veri kullanmaz. Aynı ürünü
+            farklı adlarla kaydetmek sonuçları etkiler. Ürüne özel uyarı için en az {KOC_ESIKLERI.minUrunKaydi} kayıt
+            gerekir.
+          </Text>
+        </>
+      )}
+    </Ekran>
   );
 }
 
 const styles = StyleSheet.create({
-  sayfa: { flex: 1, backgroundColor: '#F5FAF5' },
-  icerik: { padding: 16, paddingBottom: 45, gap: 12 },
-  geri: { paddingVertical: 8, alignSelf: 'flex-start' },
-  geriYazi: { color: '#20693B', fontWeight: '700', fontSize: 15 },
-  baslik: { fontSize: 25, fontWeight: '800', color: '#193E2A' },
-  altBaslik: { fontSize: 14, color: '#576860', lineHeight: 20 },
-  kart: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#DAE7DF', padding: 15, gap: 9 },
-  kartVurgu: { borderColor: '#F4D1A2', backgroundColor: '#FFFBF4' },
-  kartBaslik: { fontSize: 17, fontWeight: '800', color: '#253C2A' },
-  satir: { backgroundColor: '#F3F7F3', borderRadius: 10, padding: 11, gap: 4 },
-  satirUst: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  urunAdi: { fontSize: 16, fontWeight: '800', color: '#253C2A', flexShrink: 1 },
-  rozet: { fontSize: 12, fontWeight: '700', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4, overflow: 'hidden' },
-  rozetKirmizi: { backgroundColor: '#FDE0DD', color: '#B42318' },
-  rozetTuruncu: { backgroundColor: '#FFE5BC', color: '#A56112' },
-  metin: { fontSize: 14, color: '#3F4D45', lineHeight: 20 },
-  kucuk: { fontSize: 12, color: '#627069' },
-  uyari: { fontSize: 13, color: '#A56112', lineHeight: 18 },
-  oneri: { fontSize: 13, color: '#165232', fontWeight: '700', lineHeight: 19 },
-  ilerlemeArka: { height: 8, borderRadius: 4, backgroundColor: '#E0E9E1', overflow: 'hidden' },
-  ilerleme: { height: 8, backgroundColor: '#247A43' },
-  ayKutu: { backgroundColor: '#F3F7F3', borderRadius: 10, padding: 11, gap: 2 },
-  ayAdi: { fontSize: 14, fontWeight: '800', color: '#2C4836' },
-  buton: { backgroundColor: '#247A43', borderRadius: 10, paddingVertical: 13, alignItems: 'center' },
-  butonYazi: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
-  dipnot: { color: '#718077', lineHeight: 18, fontSize: 11, marginTop: 8 },
+  esnek: { flex: 1 },
+  ust: { paddingHorizontal: bosluk.md, paddingVertical: bosluk.xs },
+  hero: { backgroundColor: renk.orman, borderRadius: kose.xl, padding: bosluk.xl, gap: bosluk.xs, ...golge.belirgin },
+  heroIkon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    backgroundColor: renk.ormanAcik,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: bosluk.xs,
+  },
+  heroBaslik: { ...yazi.baslik1, color: renk.metinTers },
+  heroAlt: { ...yazi.govde, color: renk.metinTersIkincil },
+  heroRozet: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(247, 246, 240, 0.12)',
+    borderRadius: kose.tam,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginTop: bosluk.xs,
+  },
+  heroRozetYazi: { fontSize: 12, fontWeight: '600', color: renk.metinTers },
+  kart: { borderRadius: kose.lg, padding: bosluk.md, gap: bosluk.sm },
+  kartUst: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm },
+  kartIkon: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  kartBaslik: { ...yazi.baslik3, color: renk.metin, flex: 1 },
+  satir: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.sm,
+    backgroundColor: renk.beyaz,
+    borderRadius: kose.md,
+    padding: bosluk.sm,
+  },
+  satirDikey: { backgroundColor: renk.krem, borderRadius: kose.md, padding: bosluk.sm, gap: 4 },
+  urunAdi: { fontSize: 15, fontWeight: '700', color: renk.metin },
+  rozet: { borderRadius: kose.tam, paddingHorizontal: 10, paddingVertical: 5 },
+  rozetYazi: { fontSize: 12, fontWeight: '700' },
+  metin: { fontSize: 14, color: renk.metin, lineHeight: 20 },
+  metinKalin: { fontSize: 14, color: renk.metin, fontWeight: '700' },
+  kucuk: { fontSize: 12, color: renk.metinIkincil },
+  uyari: { fontSize: 12, color: renk.amberKoyu, lineHeight: 17, marginTop: 2 },
+  oneri: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 2 },
+  oneriYazi: { flex: 1, fontSize: 13, color: renk.orman, fontWeight: '700', lineHeight: 18 },
+  kategori: { gap: 6 },
+  ayKutu: { backgroundColor: renk.nane, borderRadius: kose.md, padding: bosluk.sm, gap: 6 },
+  aySatir: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: bosluk.xs },
+  ayAdi: { fontSize: 14, fontWeight: '800', color: renk.metin, textTransform: 'capitalize' },
+  ayOran: { fontSize: 13, fontWeight: '700', color: renk.kirmiziKoyu },
+  dipnot: { color: renk.metinSoluk, lineHeight: 17, fontSize: 11, marginTop: bosluk.xs },
 });

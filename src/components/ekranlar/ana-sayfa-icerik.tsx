@@ -1,74 +1,539 @@
+// Ana sayfa (pano). Tüm sayılar kullanıcının gerçek stok ve geçmiş kayıtlarından hesaplanır.
 import { useRouter } from 'expo-router';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInRight } from 'react-native-reanimated';
 
-import { AnaSayfaOzeti } from '@/components/ana-sayfa-ozeti';
 import { BildirimYoneticisi } from '@/components/bildirim-yoneticisi';
+import { DolapGecisi } from '@/components/dolap-gecisi';
+import { useProfil } from '@/context/profil-context';
+import { useUygulama } from '@/context/uygulama-context';
+import { KategoriKutusu } from '@/components/urun-karti';
 import type { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
-import { styles } from '@/styles/israfetme-styles';
-import { modernStyles } from '@/styles/modern-ui';
-import { kalanGun } from '@/utils/urun-veri-modeli';
+import {
+  Basilabilir,
+  BolumBasligi,
+  Buton,
+  Giris,
+  IkonButon,
+  ParcaliCubuk,
+  Sayac,
+} from '@/tasarim/bilesenler';
+import { Ikon, type IkonAdi } from '@/tasarim/ikon';
+import {
+  bosluk,
+  golge,
+  kalanGunMetni,
+  kose,
+  renk,
+  tazelikRenkleri,
+  tazelikTuru,
+  yazi,
+} from '@/tasarim/tema';
+import { israfKocuHesapla, KOC_ESIKLERI } from '@/utils/israf-kocu';
+import { kalanGun, tarihiGoster } from '@/utils/urun-veri-modeli';
 
 type Controller = ReturnType<typeof useIsrafetmeController>;
 
+function selamlama(saat: number): string {
+  if (saat < 6) return 'İyi geceler';
+  if (saat < 12) return 'Günaydın';
+  if (saat < 18) return 'İyi günler';
+  return 'İyi akşamlar';
+}
+
 export function AnaSayfaIcerik({ c }: { c: Controller }) {
   const router = useRouter();
-  const {
-    urunler,
-    gecmis,
-    tuketilenSayisi,
-    israfSayisi,
-    yuklendi,
-  } = c;
+  const { urunler, gecmis, satinAlmalar, yuklendi } = c;
+  const { aktifProfil, profiller } = useProfil();
+  const { veriler } = useUygulama();
+  // Bildirimler seçili dolaptan bağımsız olarak hesabın bütün ürünlerini kapsar.
+  const cokluHesap = profiller.length > 1;
+  const digerKaynaklar = useMemo(
+    () =>
+      profiller
+        .filter((p) => p.id !== aktifProfil.id)
+        .map((p) => ({ etiket: p.ad, veriAnahtari: p.veriAnahtari })),
+    [profiller, aktifProfil.id]
+  );
+
+  const ozet = useMemo(() => {
+    const durumlar = urunler.map((urun) => ({ urun, gun: kalanGun(urun.sonTarih) }));
+    const gecen = durumlar.filter((d) => d.gun !== null && d.gun < 0).length;
+    const yaklasan = durumlar.filter((d) => d.gun !== null && d.gun >= 0 && d.gun <= 3).length;
+    const guvenli = durumlar.filter((d) => d.gun !== null && d.gun > 3).length;
+    const acilListe = durumlar
+      .filter((d) => d.gun !== null && d.gun <= 3)
+      .sort((a, b) => (a.gun ?? 0) - (b.gun ?? 0));
+
+    // Bu ayki işlemler (işlem tarihine göre, yerel saat)
+    const simdi = new Date();
+    const buAy = gecmis.filter((k) => {
+      const t = new Date(k.islemTarihi);
+      return t.getFullYear() === simdi.getFullYear() && t.getMonth() === simdi.getMonth();
+    });
+    return {
+      gecen,
+      yaklasan,
+      guvenli,
+      acilListe,
+      oran: urunler.length > 0 ? Math.round((guvenli / urunler.length) * 100) : 0,
+      ayTuketilen: buAy.filter((k) => k.islem === 'tuketildi').length,
+      ayIsraf: buAy.filter((k) => k.islem === 'israf').length,
+      toplamTuketilen: gecmis.filter((k) => k.islem === 'tuketildi').length,
+      toplamIsraf: gecmis.filter((k) => k.islem === 'israf').length,
+    };
+  }, [urunler, gecmis]);
+
+  const koc = useMemo(
+    () => israfKocuHesapla({ urunler, gecmis, satinAlmalar, alisverisAdlari: [] }),
+    [urunler, gecmis, satinAlmalar]
+  );
+
+  const simdi = new Date();
+  const tarihMetni = simdi.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
+  const ayAdi = simdi.toLocaleDateString('tr-TR', { month: 'long' });
+
+  const kocMetni =
+    koc.acilmayaKalan > 0
+      ? `Kişisel öneriler için ${koc.acilmayaKalan} tüketim veya israf kaydı daha gerekiyor.`
+      : koc.urunUyarilari[0]
+        ? `${koc.urunUyarilari[0].ad}: ${koc.urunUyarilari[0].oneri}`
+        : koc.enSikNeden
+          ? `En sık israf nedenin: ${koc.enSikNeden.etiket.toLocaleLowerCase('tr-TR')}.`
+          : 'Kayıtlarında tekrarlayan bir israf örüntüsü görünmüyor.';
 
   return (
     <>
-      <AnaSayfaOzeti
-        urunler={urunler}
-        gecmis={gecmis}
-        kalanGun={kalanGun}
-      />
-
-      <Text style={[styles.sectionTitle, modernStyles.bolumBasligi]}>
-        Genel Durum
-      </Text>
-      <View style={styles.summaryRow}>
-        <View style={styles.summaryCard}>
-          <Text style={styles.summaryNumber}>{urunler.length}</Text>
-          <Text style={styles.summaryLabel}>Stokta</Text>
-        </View>
-        <View style={styles.summaryCard}>
-          <Text style={[styles.summaryNumber, styles.greenText]}>
-            {tuketilenSayisi}
+      {/* Karşılama */}
+      <Giris sira={0} style={styles.ust}>
+        <View style={styles.esnek}>
+          <Text style={styles.tarih}>{tarihMetni}</Text>
+          <Text style={styles.selam} accessibilityRole="header" numberOfLines={1}>
+            {selamlama(simdi.getHours())}, {aktifProfil.ad.split(' ')[0]}
           </Text>
-          <Text style={styles.summaryLabel}>Tüketilen</Text>
+          <View style={styles.dolapHap}>
+            <DolapGecisi />
+          </View>
         </View>
-        <View style={styles.summaryCard}>
-          <Text style={[styles.summaryNumber, styles.redText]}>
-            {israfSayisi}
+        <IkonButon ikon="koc" etiket="İsraf Koçu" onPress={() => router.push('/israf-kocu')} />
+        <IkonButon ikon="sepet" etiket="Alışveriş listem" onPress={() => router.push('/alisveris')} />
+      </Giris>
+
+      {/* Hero: dolap tazeliği */}
+      <Giris sira={1}>
+        <View style={styles.hero}>
+          {/* Organik yaprak biçimleri (yalnızca süs) */}
+          <View style={[styles.yaprak, styles.yaprak1]} />
+          <View style={[styles.yaprak, styles.yaprak2]} />
+
+          <View style={styles.heroUst}>
+            <View style={styles.heroEtiket}>
+              <Ikon ad="yaprak" boyut={14} renk={renk.taze} />
+              <Text style={styles.heroEtiketYazi}>DOLAP TAZELİĞİ</Text>
+            </View>
+          </View>
+
+          {!yuklendi ? (
+            <Text style={styles.heroAlt}>Kayıtlar yükleniyor…</Text>
+          ) : urunler.length === 0 ? (
+            <>
+              <Text style={styles.heroBaslik}>Dolabın henüz boş.</Text>
+              <Text style={styles.heroAlt}>
+                Ürünlerini ekle; son tüketim tarihleri yaklaşınca sana haber verelim.
+              </Text>
+              <Buton
+                baslik="İlk ürünü ekle"
+                ikon="ekle"
+                tur="ters"
+                onPress={() => router.push('/urun-ekle')}
+                style={styles.heroButon}
+              />
+            </>
+          ) : (
+            <>
+              <View style={styles.heroSayiSatiri}>
+                <Sayac deger={ozet.oran} onEk="%" style={styles.heroSayi} />
+                <Text style={styles.heroSayiYan}>
+                  {ozet.guvenli} / {urunler.length} ürün{'\n'}güvende
+                </Text>
+              </View>
+              <ParcaliCubuk
+                yukseklik={10}
+                bosRenk={renk.ormanAcik}
+                parcalar={[
+                  { deger: ozet.gecen, renk: renk.kirmizi },
+                  { deger: ozet.yaklasan, renk: renk.amber },
+                  { deger: ozet.guvenli, renk: renk.taze },
+                ]}
+              />
+              <View style={styles.lejant}>
+                <Lejant renk={renk.kirmizi} sayi={ozet.gecen} etiket="Süresi geçen" />
+                <Lejant renk={renk.amber} sayi={ozet.yaklasan} etiket="3 gün içinde" />
+                <Lejant renk={renk.taze} sayi={ozet.guvenli} etiket="Taze" />
+              </View>
+            </>
+          )}
+        </View>
+      </Giris>
+
+      {/* Hızlı eylemler */}
+      <Giris sira={2} style={styles.eylemler}>
+        <Basilabilir
+          onPress={() => router.push('/urun-ekle')}
+          style={styles.anaEylem}
+          accessibilityLabel="Yeni ürün ekle">
+          <View style={styles.anaEylemIkon}>
+            <Ikon ad="ekle" boyut={26} renk={renk.taze} />
+          </View>
+          <Text style={styles.anaEylemYazi}>Ürün{'\n'}ekle</Text>
+        </Basilabilir>
+        <View style={styles.ikincilEylemler}>
+          <KucukEylem
+            ikon="barkod"
+            etiket="Barkod okut"
+            onPress={() => router.push({ pathname: '/urun-ekle', params: { barkod: '1' } })}
+          />
+          <KucukEylem ikon="stok" etiket="Dolabımı gör" onPress={() => router.push('/stok')} />
+        </View>
+      </Giris>
+
+      {/* Önce bunları tüket */}
+      <Giris sira={3}>
+        <BolumBasligi
+          baslik="Önce bunları tüket"
+          sayi={ozet.acilListe.length || undefined}
+          eylem={ozet.acilListe.length > 0 ? { etiket: 'Tümü', onPress: () => router.push('/stok') } : undefined}
+        />
+      </Giris>
+      {ozet.acilListe.length === 0 ? (
+        <Giris sira={4} style={styles.sakin}>
+          <View style={styles.sakinIkon}>
+            <Ikon ad="onayDaire" boyut={22} renk={renk.orman} />
+          </View>
+          <Text style={styles.sakinYazi}>
+            {urunler.length === 0
+              ? 'Ürün ekledikçe son tüketim tarihi yaklaşanlar burada görünecek.'
+              : 'Önümüzdeki 3 günde süresi dolan ürün yok. Harika gidiyorsun!'}
           </Text>
-          <Text style={styles.summaryLabel}>İsraf</Text>
+        </Giris>
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.tasma}
+          contentContainerStyle={styles.acilListe}
+          decelerationRate="fast"
+          snapToInterval={164}>
+          {ozet.acilListe.map(({ urun, gun }, i) => {
+            const r = tazelikRenkleri[tazelikTuru(gun)];
+            return (
+              <Animated.View key={urun.id} entering={FadeInRight.duration(420).delay(180 + Math.min(i, 6) * 70)}>
+                <Basilabilir
+                  onPress={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}
+                  style={styles.acilKart}
+                  accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}. Detayları aç`}>
+                  <View style={[styles.acilUst, { backgroundColor: r.zemin }]}>
+                    <KategoriKutusu kategori={urun.kategori} boyut={36} />
+                    <Text style={[styles.acilGun, { color: r.metin }]}>
+                      {gun === null ? '–' : Math.abs(gun)}
+                      <Text style={styles.acilGunBirim}> gün</Text>
+                    </Text>
+                  </View>
+                  <View style={styles.acilAlt}>
+                    <Text style={styles.acilAd} numberOfLines={1}>
+                      {urun.ad}
+                    </Text>
+                    <Text style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</Text>
+                    <Text style={styles.acilTarih}>{tarihiGoster(urun.sonTarih)}</Text>
+                  </View>
+                </Basilabilir>
+              </Animated.View>
+            );
+          })}
+        </ScrollView>
+      )}
+
+      {/* İsraf Koçu */}
+      <Giris sira={5}>
+        <Basilabilir
+          onPress={() => router.push('/israf-kocu')}
+          style={styles.koc}
+          olcek={0.98}
+          accessibilityLabel="İsraf Koçu'nu aç">
+          <View style={styles.kocIkon}>
+            <Ikon ad="koc" boyut={24} renk={renk.amberKoyu} />
+          </View>
+          <View style={styles.esnek}>
+            <Text style={styles.kocBaslik}>İsraf Koçu</Text>
+            <Text style={styles.kocYazi} numberOfLines={3}>
+              {kocMetni}
+            </Text>
+            {koc.acilmayaKalan > 0 && (
+              <View style={styles.kocIlerleme}>
+                {Array.from({ length: KOC_ESIKLERI.minToplamKayit }).map((_, i) => (
+                  <View
+                    key={i}
+                    style={[styles.kocNokta, i < koc.toplamKayit && { backgroundColor: renk.amber }]}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+          <Ikon ad="ileri" boyut={20} renk={renk.metinSoluk} />
+        </Basilabilir>
+      </Giris>
+
+      {/* Bu ay */}
+      <Giris sira={6}>
+        <BolumBasligi
+          baslik={`${ayAdi.charAt(0).toLocaleUpperCase('tr-TR')}${ayAdi.slice(1)} özeti`}
+          eylem={{ etiket: 'İstatistikler', onPress: () => router.push('/istatistik') }}
+        />
+      </Giris>
+      <Giris sira={7} style={styles.ay}>
+        <View style={styles.aySatir}>
+          <AySayisi deger={ozet.ayTuketilen} etiket="Tüketilen" renk={renk.orman} ikon="onayDaire" />
+          <View style={styles.ayAyirici} />
+          <AySayisi deger={ozet.ayIsraf} etiket="İsraf edilen" renk={renk.kirmiziKoyu} ikon="geriDonusum" />
         </View>
-      </View>
-
-      <TouchableOpacity
-        style={[styles.button, modernStyles.anaButon]}
-        onPress={() => router.push('/alisveris')}
-      >
-        <Text style={[styles.buttonText, modernStyles.anaButonYazisi]}>
-          🛒 Alışveriş Listem
+        <ParcaliCubuk
+          yukseklik={8}
+          parcalar={[
+            { deger: ozet.ayTuketilen, renk: renk.taze },
+            { deger: ozet.ayIsraf, renk: renk.kirmizi },
+          ]}
+        />
+        <Text style={styles.ayNot}>
+          {ozet.ayTuketilen + ozet.ayIsraf === 0
+            ? 'Bu ay henüz tüketim veya israf kaydı yok.'
+            : `Bu ayki işlemlerin %${Math.round(
+                (ozet.ayTuketilen / (ozet.ayTuketilen + ozet.ayIsraf)) * 100
+              )} kadarı tüketimle sonuçlandı.`}{' '}
+          Tüm zamanlar: {ozet.toplamTuketilen} tüketim, {ozet.toplamIsraf} israf.
         </Text>
-      </TouchableOpacity>
+      </Giris>
 
-      <TouchableOpacity
-        style={[styles.button, modernStyles.anaButon, { backgroundColor: '#174D3A' }]}
-        onPress={() => router.push('/israf-kocu')}
-      >
-        <Text style={[styles.buttonText, modernStyles.anaButonYazisi]}>
-          🌱 İsraf Koçu
-        </Text>
-      </TouchableOpacity>
-
-      <BildirimYoneticisi urunler={urunler} yuklendi={yuklendi} />
+      <Giris sira={8}>
+        <BildirimYoneticisi
+          urunler={veriler.urunler}
+          yuklendi={yuklendi}
+          profilEtiketi={cokluHesap ? aktifProfil.ad : undefined}
+          digerKaynaklar={digerKaynaklar}
+        />
+      </Giris>
     </>
   );
 }
+
+function Lejant({ renk: r, sayi, etiket }: { renk: string; sayi: number; etiket: string }) {
+  return (
+    <View style={styles.lejantOge} accessible accessibilityLabel={`${etiket}: ${sayi}`}>
+      <View style={[styles.lejantNokta, { backgroundColor: r }]} />
+      <Text style={styles.lejantSayi}>{sayi}</Text>
+      <Text style={styles.lejantYazi}>{etiket}</Text>
+    </View>
+  );
+}
+
+function KucukEylem({ ikon, etiket, onPress }: { ikon: IkonAdi; etiket: string; onPress: () => void }) {
+  return (
+    <Basilabilir onPress={onPress} style={styles.kucukEylem} accessibilityLabel={etiket}>
+      <View style={styles.kucukEylemIkon}>
+        <Ikon ad={ikon} boyut={20} renk={renk.orman} />
+      </View>
+      <Text style={styles.kucukEylemYazi}>{etiket}</Text>
+      <Ikon ad="ileri" boyut={18} renk={renk.metinSoluk} />
+    </Basilabilir>
+  );
+}
+
+function AySayisi({
+  deger,
+  etiket,
+  renk: r,
+  ikon,
+}: {
+  deger: number;
+  etiket: string;
+  renk: string;
+  ikon: IkonAdi;
+}) {
+  return (
+    <View style={styles.aySayi}>
+      <View style={styles.aySayiUst}>
+        <Ikon ad={ikon} boyut={16} renk={r} />
+        <Text style={styles.aySayiEtiket}>{etiket}</Text>
+      </View>
+      <Sayac deger={deger} style={[styles.aySayiDeger, { color: r }]} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  esnek: { flex: 1 },
+  ust: { flexDirection: 'row', alignItems: 'center', gap: bosluk.xs, marginTop: bosluk.xs },
+  dolapHap: { marginTop: bosluk.xs },
+  tarih: { ...yazi.kucuk, color: renk.metinIkincil, textTransform: 'capitalize' },
+  selam: { ...yazi.baslik1, color: renk.metin },
+
+  hero: {
+    backgroundColor: renk.orman,
+    borderRadius: kose.xl,
+    padding: bosluk.xl,
+    gap: bosluk.md,
+    overflow: 'hidden',
+    ...golge.belirgin,
+  },
+  yaprak: {
+    position: 'absolute',
+    borderTopLeftRadius: 200,
+    borderBottomRightRadius: 200,
+    borderTopRightRadius: 24,
+    borderBottomLeftRadius: 24,
+  },
+  yaprak1: {
+    width: 220,
+    height: 220,
+    right: -80,
+    top: -90,
+    backgroundColor: renk.ormanAcik,
+    transform: [{ rotate: '-18deg' }],
+  },
+  yaprak2: {
+    width: 120,
+    height: 120,
+    right: 40,
+    top: 70,
+    backgroundColor: 'rgba(119, 169, 107, 0.16)',
+    transform: [{ rotate: '24deg' }],
+  },
+  heroUst: { flexDirection: 'row' },
+  heroEtiket: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(247, 246, 240, 0.1)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: kose.tam,
+  },
+  heroEtiketYazi: { ...yazi.etiket, fontSize: 11, color: renk.metinTers },
+  heroBaslik: { ...yazi.baslik1, color: renk.metinTers },
+  heroAlt: { ...yazi.govde, color: renk.metinTersIkincil },
+  heroButon: { alignSelf: 'flex-start', marginTop: bosluk.xs },
+  heroSayiSatiri: { flexDirection: 'row', alignItems: 'flex-end', gap: bosluk.md },
+  heroSayi: { fontSize: 72, lineHeight: 76, fontWeight: '800', letterSpacing: -3, color: renk.metinTers, fontVariant: ['tabular-nums'] },
+  heroSayiYan: { ...yazi.kucuk, color: renk.metinTersIkincil, marginBottom: 12 },
+  lejant: { flexDirection: 'row', justifyContent: 'space-between', gap: bosluk.xs },
+  lejantOge: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  lejantNokta: { width: 8, height: 8, borderRadius: 4 },
+  lejantSayi: { color: renk.metinTers, fontWeight: '800', fontSize: 14, fontVariant: ['tabular-nums'] },
+  lejantYazi: { color: renk.metinTersIkincil, fontSize: 12, flexShrink: 1 },
+
+  eylemler: { flexDirection: 'row', gap: bosluk.sm },
+  anaEylem: {
+    width: '40%',
+    backgroundColor: renk.nane,
+    borderRadius: kose.lg,
+    padding: bosluk.md,
+    justifyContent: 'space-between',
+    minHeight: 132,
+  },
+  anaEylemIkon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: renk.orman,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  anaEylemYazi: { ...yazi.baslik2, color: renk.orman },
+  ikincilEylemler: { flex: 1, gap: bosluk.sm },
+  kucukEylem: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.sm,
+    backgroundColor: renk.beyaz,
+    borderRadius: kose.lg,
+    paddingHorizontal: bosluk.md,
+    minHeight: 60,
+    ...golge.yumusak,
+  },
+  kucukEylemIkon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: renk.nane,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kucukEylemYazi: { flex: 1, fontSize: 14, fontWeight: '700', color: renk.metin },
+
+  sakin: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.sm,
+    borderWidth: 1,
+    borderColor: renk.naneKoyu,
+    borderStyle: 'dashed',
+    borderRadius: kose.lg,
+    padding: bosluk.md,
+  },
+  sakinIkon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: renk.nane,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sakinYazi: { flex: 1, ...yazi.kucuk, color: renk.metinIkincil },
+
+  tasma: { marginHorizontal: -bosluk.sayfa, marginTop: -bosluk.xs },
+  acilListe: { paddingHorizontal: bosluk.sayfa, gap: bosluk.sm, paddingVertical: 6 },
+  acilKart: { width: 152, backgroundColor: renk.beyaz, borderRadius: kose.lg, overflow: 'hidden', ...golge.yumusak },
+  acilUst: {
+    padding: bosluk.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  acilGun: { fontSize: 26, fontWeight: '800', letterSpacing: -1, fontVariant: ['tabular-nums'] },
+  acilGunBirim: { fontSize: 12, fontWeight: '700', letterSpacing: 0 },
+  acilAlt: { padding: bosluk.sm, gap: 2 },
+  acilAd: { fontSize: 15, fontWeight: '700', color: renk.metin },
+  acilDurum: { fontSize: 12, fontWeight: '700' },
+  acilTarih: { fontSize: 11, color: renk.metinSoluk, fontVariant: ['tabular-nums'] },
+
+  koc: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.sm,
+    backgroundColor: renk.amberZemin,
+    borderRadius: kose.lg,
+    padding: bosluk.md,
+  },
+  kocIkon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: renk.beyaz,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  kocBaslik: { ...yazi.baslik3, color: renk.metin },
+  kocYazi: { ...yazi.kucuk, color: renk.metinIkincil, marginTop: 2 },
+  kocIlerleme: { flexDirection: 'row', gap: 4, marginTop: 8 },
+  kocNokta: { flex: 1, height: 4, borderRadius: 2, backgroundColor: 'rgba(154, 95, 12, 0.15)' },
+
+  ay: { backgroundColor: renk.beyaz, borderRadius: kose.lg, padding: bosluk.md, gap: bosluk.sm, ...golge.yumusak },
+  aySatir: { flexDirection: 'row', alignItems: 'stretch' },
+  ayAyirici: { width: 1, backgroundColor: renk.cizgiYumusak, marginHorizontal: bosluk.md },
+  aySayi: { flex: 1, gap: 4 },
+  aySayiUst: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  aySayiEtiket: { fontSize: 13, color: renk.metinIkincil, fontWeight: '600' },
+  aySayiDeger: { ...yazi.sayi, fontSize: 34, lineHeight: 38 },
+  ayNot: { fontSize: 12, color: renk.metinIkincil, lineHeight: 17 },
+});

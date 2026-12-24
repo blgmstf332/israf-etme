@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { AlisverisEkrani } from '@/components/alisveris-ekrani';
+import { useProfil } from '@/context/profil-context';
 import { useUygulama } from '@/context/uygulama-context';
+import { renk } from '@/tasarim/tema';
 import { yeniId } from '@/utils/urun-veri-modeli';
 
 /**
@@ -18,6 +20,7 @@ export default function AlisverisSayfasi() {
     setVeriler,
     alisverisRevizyonu,
   } = useUygulama();
+  const { aktifProfil, dolapFiltresi } = useProfil();
 
   return (
     <View style={styles.container}>
@@ -27,6 +30,7 @@ export default function AlisverisSayfasi() {
         key={alisverisRevizyonu}
         visible={true}
         onClose={() => router.back()}
+        depoAnahtari={aktifProfil.alisverisAnahtari}
         stokUrunleri={veriler.urunler}
         onStogaAktar={(urun) => {
           setVeriler((onceki) => ({
@@ -36,6 +40,8 @@ export default function AlisverisSayfasi() {
               {
                 id: yeniId(),
                 ...urun,
+                // Stok ekranında bir dolap seçiliyse oraya eklenir.
+                dolapId: dolapFiltresi === 'tumu' ? undefined : dolapFiltresi,
                 eklenmeTarihi: new Date().toISOString(),
               },
             ],
@@ -47,6 +53,6 @@ export default function AlisverisSayfasi() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F5FAF5' },
-  text: { margin: 24, color: '#667768' },
+  container: { flex: 1, backgroundColor: renk.krem },
+  text: { margin: 24, color: renk.metinIkincil },
 });

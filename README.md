@@ -29,6 +29,22 @@ The application combines mobile software development with data-driven insights t
 - **Local Data Persistence:** SQLite-backed key-value storage.
 - **Input Validation:** Date, quantity, and stored record validation.
 
+
+## Giriş ve Çoklu Dolap
+
+- Cihaz içi hesaplar: ad + 4-6 haneli PIN (tuzlu SHA-256 özeti), "Beni hatırla", çıkış ve hesap değiştirme.
+- Girişten sonra dolap seçimi; her hesabın birden fazla dolabı olabilir (ör. *Yatak odası dolabı*).
+- Instagram'daki hesap değiştirme gibi, ana sayfa ve stoktaki dolap adına dokunarak hızlı geçiş.
+- Sunum ve kriter rehberi: [docs/SUNUM_NOTLARI.md](docs/SUNUM_NOTLARI.md)
+
+## Geliştirici Komutları
+
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint
+npm test            # Birim testleri
+```
+
 ## Application Workflow
 
 ```mermaid
