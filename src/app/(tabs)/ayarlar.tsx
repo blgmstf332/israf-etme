@@ -2,8 +2,6 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 
-import { useRouter } from 'expo-router';
-
 import { useProfil } from '@/context/profil-context';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import { Ayirici, Basilabilir, Ekran, Giris, SayfaBasligi } from '@/tasarim/bilesenler';
@@ -56,7 +54,6 @@ function BilgiSatir({ etiket, deger }: { etiket: string; deger: string }) {
 
 export default function AyarlarSayfasi() {
   const router = useRouter();
-  const c = useIsrafetmeController();
   const router = useRouter();
   const { aktifProfil, cikisYap } = useProfil();
   const surum = Constants.expoConfig?.version ?? 'Bilinmiyor';
