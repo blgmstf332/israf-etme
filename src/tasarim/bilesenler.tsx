@@ -22,6 +22,7 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
@@ -314,6 +315,8 @@ export function BolumBasligi({
 // ---------------------------------------------------------------------------
 // Giriş animasyonu: içerik sırayla, hafif gecikmeyle yukarı doğru belirir.
 // Sistemde "animasyonları azalt" açıksa Reanimated animasyonu atlar.
+// `entering` bilerek kullanılmıyor: animasyon sürerken üstteki içerik büyürse (örneğin veriler
+// yüklenince) Android'de görünüm eski konumunda takılı kalıyordu. Burada yalnızca opaklık değişir.
 // ---------------------------------------------------------------------------
 export function Giris({
   children,
@@ -324,11 +327,13 @@ export function Giris({
   sira?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  return (
-    <Animated.View entering={FadeIn.duration(260).delay(Math.min(sira, 6) * 30)} style={style}>
-      {children}
-    </Animated.View>
-  );
+  const gecikme = Math.min(sira, 6) * 30;
+  const gorunurluk = useSharedValue(0);
+  useEffect(() => {
+    gorunurluk.value = withDelay(gecikme, withTiming(1, { duration: 260 }));
+  }, [gecikme, gorunurluk]);
+  const stil = useAnimatedStyle(() => ({ opacity: gorunurluk.value }));
+  return <Animated.View style={[style, stil]}>{children}</Animated.View>;
 }
 
 // ---------------------------------------------------------------------------
@@ -458,7 +463,7 @@ export function BosDurum({
   const zemin = ton === 'amber' ? renk.amberZemin : ton === 'kirmizi' ? renk.kirmiziZemin : renk.nane;
   const vurgu = ton === 'amber' ? renk.amberKoyu : ton === 'kirmizi' ? renk.kirmiziKoyu : renk.orman;
   return (
-    <Animated.View entering={FadeIn.duration(240)} style={styles.bos}>
+    <Giris style={styles.bos}>
       <View style={[styles.bosHalkaDis, { borderColor: zemin }]}>
         <View style={[styles.bosHalka, { backgroundColor: zemin }]}>
           <Ikon ad={ikon} boyut={34} renk={vurgu} />
@@ -469,7 +474,7 @@ export function BosDurum({
       {eylem && (
         <Buton baslik={eylem.etiket} ikon={eylem.ikon} onPress={eylem.onPress} kucuk style={styles.bosEylem} />
       )}
-    </Animated.View>
+    </Giris>
   );
 }
 
