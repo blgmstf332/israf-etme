@@ -44,3 +44,9 @@ example
 # generated native folders
 /ios
 /android
+# ML / veri dosyaları
+*.joblib
+*.zip
+*.csv
+*.py
+__pycache__/
