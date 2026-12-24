@@ -1,24 +1,57 @@
 import Constants from 'expo-constants';
-import {
-  Alert,
-  Linking,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 
-import { useRouter } from 'expo-router';
-
-import { useProfil } from '@/context/profil-context';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
+import { Ayirici, Basilabilir, Ekran, Giris, SayfaBasligi } from '@/tasarim/bilesenler';
+import { Ikon, type IkonAdi } from '@/tasarim/ikon';
+import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
+
+function AyarSatiri({
+  ikon,
+  baslik,
+  aciklama,
+  onPress,
+  disabled,
+  ton = 'nane',
+}: {
+  ikon: IkonAdi;
+  baslik: string;
+  aciklama?: string;
+  onPress?: () => void;
+  disabled?: boolean;
+  ton?: 'nane' | 'amber';
+}) {
+  const icerik = (
+    <>
+      <View style={[styles.satirIkon, ton === 'amber' && { backgroundColor: renk.amberZemin }]}>
+        <Ikon ad={ikon} boyut={20} renk={ton === 'amber' ? renk.amberKoyu : renk.orman} />
+      </View>
+      <View style={styles.satirMetin}>
+        <Text style={styles.satirBaslik}>{baslik}</Text>
+        {aciklama && <Text style={styles.satirAciklama}>{aciklama}</Text>}
+      </View>
+      {onPress && <Ikon ad="ileri" boyut={18} renk={renk.metinSoluk} />}
+    </>
+  );
+  if (!onPress) return <View style={styles.satir}>{icerik}</View>;
+  return (
+    <Basilabilir onPress={onPress} disabled={disabled} olcek={0.985} style={styles.satir} accessibilityLabel={baslik} accessibilityHint={aciklama}>
+      {icerik}
+    </Basilabilir>
+  );
+}
+
+function BilgiSatir({ etiket, deger }: { etiket: string; deger: string }) {
+  return (
+    <View style={styles.bilgi}>
+      <Text style={styles.bilgiEtiket}>{etiket}</Text>
+      <Text style={styles.bilgiDeger}>{deger}</Text>
+    </View>
+  );
+}
 
 export default function AyarlarSayfasi() {
   const c = useIsrafetmeController();
-  const router = useRouter();
-  const { aktifProfil } = useProfil();
   const surum = Constants.expoConfig?.version ?? 'Bilinmiyor';
   const islemKilitli = !c.yuklendi || c.yuklemeHatasi || c.yedeklemeMesgul;
 
@@ -32,129 +65,132 @@ export default function AyarlarSayfasi() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>⚙️ Ayarlar</Text>
-        <View style={styles.hero}>
-          <Text style={styles.brand}>🌿 İsrafEtme</Text>
-          <Text style={styles.heroDescription}>Gıdanı koru, israfı azalt.</Text>
-          <View style={styles.badgeRow}>
-            <Text style={styles.badge}>📦 {c.urunler.length} stok ürünü</Text>
-            <Text style={styles.badge}>📊 {c.gecmis.length} işlem</Text>
-          </View>
-        </View>
+    <Ekran>
+      <SayfaBasligi ustBaslik="Uygulama" baslik="Ayarlar" />
 
-        <Text style={styles.sectionTitle}>👤 Profiller ve Dolaplar</Text>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Aktif profil: {aktifProfil.ad}</Text>
-          <Text style={styles.description}>
-            Evdeki her kişi için ayrı profil, her profil için birden fazla dolap oluştur.
-          </Text>
-          <TouchableOpacity style={styles.secondaryButton} onPress={() => router.push('/profiller')}>
-            <Text style={styles.secondaryText}>Profilleri ve Dolapları Yönet</Text>
-          </TouchableOpacity>
+      <Giris sira={1} style={styles.marka}>
+        <View style={styles.markaLogo}>
+          <Ikon ad="yaprak" boyut={28} renk={renk.taze} />
         </View>
-
-        <Text style={styles.sectionTitle}>🔔 Bildirimler</Text>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Bildirim izinleri</Text>
-          <Text style={styles.description}>
-            Telefonun uygulama bildirim izinlerini görüntüle ve değiştir.
-          </Text>
-          <TouchableOpacity style={styles.secondaryButton} onPress={() => { void bildirimAyarlariAc(); }}>
-            <Text style={styles.secondaryText}>Telefon Bildirim Ayarlarını Aç</Text>
-          </TouchableOpacity>
-          <Text style={styles.note}>
-            Expo Go kullanırken sistem ayarları Expo Go uygulamasına ait açılabilir.
-            Mevcut hatırlatıcı zamanlaması Ana Sayfa'daki bildirim yöneticisiyle çalışmaya devam eder.
-          </Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.markaAd}>İsrafEtme</Text>
+          <Text style={styles.markaSlogan}>Gıdanı koru, israfı azalt.</Text>
         </View>
+        <View style={styles.markaSayilar}>
+          <Text style={styles.markaSayi}>{c.urunler.length}</Text>
+          <Text style={styles.markaSayiEtiket}>ürün</Text>
+          <Text style={[styles.markaSayi, { marginTop: 6 }]}>{c.gecmis.length}</Text>
+          <Text style={styles.markaSayiEtiket}>işlem</Text>
+        </View>
+      </Giris>
 
-        <Text style={styles.sectionTitle}>💾 Veri Yönetimi</Text>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Yedek oluştur</Text>
-          <Text style={styles.description}>
-            Stok, işlem geçmişi ve alışveriş listesini JSON dosyası olarak kaydet.
-          </Text>
-          <TouchableOpacity
-            style={[styles.primaryButton, islemKilitli && styles.disabled]}
-            onPress={() => { void c.yedegiPaylas(); }}
+      <Giris sira={2}>
+        <Text style={styles.grupBaslik}>Bildirimler</Text>
+        <View style={styles.grup}>
+          <AyarSatiri
+            ikon="zil"
+            baslik="Telefon bildirim ayarları"
+            aciklama="Uygulamanın bildirim izinlerini görüntüle ve değiştir."
+            onPress={() => {
+              void bildirimAyarlariAc();
+            }}
+          />
+        </View>
+        <Text style={styles.not}>
+          Hatırlatmaları açıp kapatmak için Ana Sayfa'nın altındaki “Son tüketim hatırlatmaları” kartını kullan. Expo
+          Go'da sistem ayarları Expo Go'ya ait açılabilir.
+        </Text>
+      </Giris>
+
+      <Giris sira={3}>
+        <Text style={styles.grupBaslik}>Veri yönetimi</Text>
+        <View style={styles.grup}>
+          <AyarSatiri
+            ikon="indir"
+            baslik={c.yedeklemeMesgul ? 'İşlem sürüyor…' : 'Yedek oluştur'}
+            aciklama="Stok, geçmiş ve alışveriş listesini JSON dosyası olarak kaydet."
+            onPress={() => {
+              void c.yedegiPaylas();
+            }}
             disabled={islemKilitli}
-          >
-            <Text style={styles.primaryText}>
-              {c.yedeklemeMesgul ? 'İşlem sürüyor...' : '📥 Yedek Oluştur'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Yedekten geri yükle</Text>
-          <Text style={styles.description}>
-            Daha önce kaydettiğin JSON yedeğini seçerek kayıtlarını geri yükle.
-          </Text>
-          <TouchableOpacity
-            style={[styles.blueButton, islemKilitli && styles.disabled]}
-            onPress={() => { void c.yedektenGeriYukle(); }}
+          />
+          <Ayirici style={styles.ayirici} />
+          <AyarSatiri
+            ikon="geriYukle"
+            ton="amber"
+            baslik="Yedekten geri yükle"
+            aciklama="Mevcut kayıtların üzerine yazılabilir; işlemden önce onay istenir."
+            onPress={() => {
+              void c.yedektenGeriYukle();
+            }}
             disabled={islemKilitli}
-          >
-            <Text style={styles.primaryText}>📤 Yedekten Geri Yükle</Text>
-          </TouchableOpacity>
-          <Text style={styles.warning}>
-            ⚠️ Mevcut kayıtların üzerine yazılabilir. İşlemden önce onay istenir.
-          </Text>
+          />
         </View>
-
         {c.yuklemeHatasi && (
-          <Text style={styles.warning}>
+          <Text style={[styles.not, { color: renk.kirmiziKoyu }]}>
             Kayıtlar yüklenemediği için yedekleme işlemleri devre dışı.
           </Text>
         )}
+      </Giris>
 
-        <Text style={styles.sectionTitle}>ℹ️ Hakkında</Text>
-        <View style={styles.card}>
-          <View style={styles.infoRow}>
-            <Text style={styles.description}>Uygulama</Text>
-            <Text style={styles.infoValue}>İsrafEtme</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.infoRow}>
-            <Text style={styles.description}>Sürüm</Text>
-            <Text style={styles.infoValue}>{surum}</Text>
-          </View>
-          <View style={styles.divider} />
-          <View style={styles.infoRow}>
-            <Text style={styles.description}>Yerel depolama</Text>
-            <Text style={styles.infoValue}>SQLite KV Store</Text>
-          </View>
+      <Giris sira={4}>
+        <Text style={styles.grupBaslik}>Hakkında</Text>
+        <View style={[styles.grup, styles.bilgiGrup]}>
+          <BilgiSatir etiket="Uygulama" deger="İsrafEtme" />
+          <Ayirici />
+          <BilgiSatir etiket="Sürüm" deger={surum} />
+          <Ayirici />
+          <BilgiSatir etiket="Yerel depolama" deger="SQLite KV Store" />
         </View>
-        <Text style={styles.footer}>🌱 Daha az israf, daha sürdürülebilir bir gelecek.</Text>
-      </ScrollView>
-    </SafeAreaView>
+      </Giris>
+
+      <Giris sira={5} style={styles.alt}>
+        <Ikon ad="yaprak" boyut={16} renk={renk.taze} />
+        <Text style={styles.altYazi}>Daha az israf, daha sürdürülebilir bir gelecek.</Text>
+      </Giris>
+    </Ekran>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#F5FAF5' },
-  content: { padding: 17, paddingBottom: 45, gap: 13 },
-  title: { fontSize: 25, fontWeight: '800', color: '#183D2A' },
-  hero: { backgroundColor: '#173F2E', padding: 20, gap: 12, borderRadius: 19 },
-  brand: { fontSize: 24, fontWeight: '800', color: '#FFFFFF' },
-  heroDescription: { color: '#D5EBDD', fontSize: 14 },
-  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  badge: { color: '#FFFFFF', backgroundColor: '#2B5942', paddingVertical: 7, paddingHorizontal: 10, borderRadius: 9, fontSize: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: '#183D2A', marginTop: 5 },
-  card: { backgroundColor: '#FFFFFF', padding: 17, borderRadius: 15, borderColor: '#E0E9E1', borderWidth: 1, gap: 12 },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: '#223B2B' },
-  description: { color: '#68796C', fontSize: 13, lineHeight: 20, flexShrink: 1 },
-  note: { color: '#77867B', fontSize: 12, lineHeight: 19 },
-  warning: { color: '#A56112', fontSize: 12, lineHeight: 19 },
-  primaryButton: { backgroundColor: '#247A43', padding: 15, alignItems: 'center', borderRadius: 11 },
-  blueButton: { backgroundColor: '#315D78', padding: 15, alignItems: 'center', borderRadius: 11 },
-  secondaryButton: { backgroundColor: '#E8F3EC', padding: 14, alignItems: 'center', borderRadius: 11 },
-  secondaryText: { color: '#247A43', fontWeight: '700', textAlign: 'center' },
-  primaryText: { color: '#FFFFFF', fontWeight: '700', textAlign: 'center' },
-  disabled: { opacity: 0.5 },
-  infoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  infoValue: { fontSize: 13, fontWeight: '700', color: '#263E2D' },
-  divider: { height: 1, backgroundColor: '#EEF2EE' },
-  footer: { textAlign: 'center', fontSize: 12, color: '#247A43', marginTop: 14 },
+  marka: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.md,
+    backgroundColor: renk.orman,
+    borderRadius: kose.xl,
+    padding: bosluk.lg,
+    ...golge.belirgin,
+  },
+  markaLogo: {
+    width: 56,
+    height: 56,
+    borderTopLeftRadius: 28,
+    borderBottomRightRadius: 28,
+    borderTopRightRadius: 8,
+    borderBottomLeftRadius: 8,
+    backgroundColor: renk.ormanAcik,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markaAd: { ...yazi.baslik2, color: renk.metinTers },
+  markaSlogan: { ...yazi.kucuk, color: renk.metinTersIkincil },
+  markaSayilar: { alignItems: 'flex-end' },
+  markaSayi: { fontSize: 18, fontWeight: '800', color: renk.metinTers, fontVariant: ['tabular-nums'] },
+  markaSayiEtiket: { fontSize: 11, color: renk.metinTersIkincil },
+  grupBaslik: { ...yazi.etiket, color: renk.metinIkincil, marginBottom: bosluk.xs, marginLeft: 4 },
+  grup: { backgroundColor: renk.beyaz, borderRadius: kose.lg, overflow: 'hidden', ...golge.yumusak },
+  satir: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm, padding: bosluk.md, minHeight: 68 },
+  satirIkon: { width: 40, height: 40, borderRadius: 13, backgroundColor: renk.nane, alignItems: 'center', justifyContent: 'center' },
+  satirMetin: { flex: 1, gap: 2 },
+  satirBaslik: { fontSize: 15, fontWeight: '700', color: renk.metin },
+  satirAciklama: { fontSize: 13, lineHeight: 18, color: renk.metinIkincil },
+  ayirici: { marginLeft: 68 },
+  not: { fontSize: 12, lineHeight: 18, color: renk.metinSoluk, marginTop: bosluk.xs, marginHorizontal: 4 },
+  bilgiGrup: { paddingHorizontal: bosluk.md },
+  bilgi: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14 },
+  bilgiEtiket: { fontSize: 14, color: renk.metinIkincil },
+  bilgiDeger: { fontSize: 14, fontWeight: '700', color: renk.metin },
+  alt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: bosluk.md },
+  altYazi: { fontSize: 12, color: renk.tazeKoyu, fontWeight: '600' },
 });

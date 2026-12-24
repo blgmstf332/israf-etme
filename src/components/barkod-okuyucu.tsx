@@ -5,14 +5,19 @@ import {
 } from 'expo-camera';
 import { useEffect, useRef, useState } from 'react';
 import {
+    KeyboardAvoidingView,
     Modal,
-    SafeAreaView,
+    Platform,
+    ScrollView,
     StyleSheet,
     Text,
-    TextInput,
-    TouchableOpacity,
     View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Buton, GirdiAlani, IkonButon } from '@/tasarim/bilesenler';
+import { Ikon } from '@/tasarim/ikon';
+import { bosluk, kose, renk, yazi } from '@/tasarim/tema';
 
 type Props = {
   visible: boolean;
@@ -57,231 +62,143 @@ export function BarkodOkuyucu({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      onRequestClose={onClose}
-    >
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.container}>
         <View style={styles.header}>
-          <Text style={styles.title}>
-            📷 Barkod Okut
+          <Text style={styles.title} accessibilityRole="header">
+            Barkod okut
           </Text>
-
-          <TouchableOpacity onPress={onClose}>
-            <Text style={styles.close}>Kapat ✕</Text>
-          </TouchableOpacity>
-        </View>
-
-        <Text style={styles.description}>
-          Ürünün barkodunu kameraya göster.
-          Barkod algılandığında otomatik okunacaktır.
-        </Text>
-
-        {visible && permission?.granted ? (
-          <View style={styles.cameraContainer}>
-            <CameraView
-              style={styles.camera}
-              facing="back"
-              barcodeScannerSettings={{
-                barcodeTypes: [
-                  'ean13',
-                  'ean8',
-                  'upc_a',
-                  'upc_e',
-                  'itf14',
-                ],
-              }}
-              onBarcodeScanned={({ data }) => {
-                barkoduGonder(data);
-              }}
-            />
-
-            <View
-              pointerEvents="none"
-              style={styles.scanFrame}
-            >
-              <Text style={styles.scanText}>
-                Barkodu bu alana yerleştir
-              </Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.permissionBox}>
-            <Text style={styles.permissionText}>
-              {permission === null
-                ? 'Kamera izni kontrol ediliyor...'
-                : 'Barkod okumak için kamera izni gerekiyor.'}
-            </Text>
-
-            {permission !== null &&
-              !permission.granted && (
-                <TouchableOpacity
-                  style={styles.permissionButton}
-                  onPress={() => {
-                    void requestPermission();
-                  }}
-                >
-                  <Text style={styles.buttonText}>
-                    Kameraya İzin Ver
-                  </Text>
-                </TouchableOpacity>
-              )}
-          </View>
-        )}
-
-        <View style={styles.manualBox}>
-          <Text style={styles.manualTitle}>
-            Barkodu Elle Gir
-          </Text>
-
-          <TextInput
-            style={styles.input}
-            placeholder="Örn: 3017620422003"
-            value={elleBarkod}
-            onChangeText={(deger) => {
-              setElleBarkod(deger);
-              setHata('');
-            }}
-            keyboardType="number-pad"
-            maxLength={14}
+          <IkonButon
+            ikon="kapat"
+            etiket="Barkod okuyucuyu kapat"
+            onPress={onClose}
+            zemin={renk.ormanAcik}
+            ikonRengi={renk.metinTers}
           />
-
-          {hata !== '' && (
-            <Text style={styles.error}>{hata}</Text>
-          )}
-
-          <TouchableOpacity
-            style={styles.manualButton}
-            onPress={() => barkoduGonder(elleBarkod)}
-          >
-            <Text style={styles.buttonText}>
-              Barkodu Sorgula
-            </Text>
-          </TouchableOpacity>
         </View>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <Text style={styles.description}>
+              Barkodu çerçevenin içine getir; algılandığında otomatik okunur.
+            </Text>
 
-        <Text style={styles.footer}>
-          Ürün bilgileri Open Food Facts üzerinden
-          sorgulanır. Ürün bulunamazsa manuel
-          giriş yapabilirsin.
-        </Text>
+            {visible && permission?.granted ? (
+              <View style={styles.cameraContainer}>
+                <CameraView
+                  style={styles.camera}
+                  facing="back"
+                  barcodeScannerSettings={{
+                    barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'itf14'],
+                  }}
+                  onBarcodeScanned={({ data }) => {
+                    barkoduGonder(data);
+                  }}
+                />
+                {/* Köşe işaretli tarama çerçevesi */}
+                <View pointerEvents="none" style={styles.scanFrame}>
+                  <View style={[styles.kose, styles.koseSolUst]} />
+                  <View style={[styles.kose, styles.koseSagUst]} />
+                  <View style={[styles.kose, styles.koseSolAlt]} />
+                  <View style={[styles.kose, styles.koseSagAlt]} />
+                </View>
+              </View>
+            ) : (
+              <View style={styles.permissionBox}>
+                <View style={styles.izinIkon}>
+                  <Ikon ad="barkod" boyut={34} renk={renk.taze} />
+                </View>
+                <Text style={styles.permissionText}>
+                  {permission === null
+                    ? 'Kamera izni kontrol ediliyor…'
+                    : 'Barkod okumak için kamera izni gerekiyor.'}
+                </Text>
+                {permission !== null && !permission.granted && (
+                  <Buton
+                    baslik="Kameraya izin ver"
+                    tur="ters"
+                    kucuk
+                    onPress={() => {
+                      void requestPermission();
+                    }}
+                  />
+                )}
+              </View>
+            )}
+
+            <View style={styles.manualBox}>
+              <Text style={styles.manualTitle}>Barkodu elle gir</Text>
+              <GirdiAlani
+                placeholder="Örn: 3017620422003"
+                value={elleBarkod}
+                onChangeText={(deger) => {
+                  setElleBarkod(deger);
+                  setHata('');
+                }}
+                keyboardType="number-pad"
+                maxLength={14}
+                hata={hata || undefined}
+                accessibilityLabel="Barkod numarası"
+              />
+              <Buton baslik="Barkodu sorgula" ikon="ara" onPress={() => barkoduGonder(elleBarkod)} />
+            </View>
+
+            <Text style={styles.footer}>
+              Ürün bilgileri Open Food Facts üzerinden sorgulanır. Ürün bulunamazsa adı elle girebilirsin.
+            </Text>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
 }
 
+const KOSE = 34;
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F5FAF5',
-    padding: 18,
-    gap: 15,
-  },
+  container: { flex: 1, backgroundColor: renk.ormanKoyu },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    paddingHorizontal: bosluk.sayfa,
+    paddingVertical: bosluk.xs,
   },
-  title: {
-    color: '#183D2A',
-    fontSize: 22,
-    fontWeight: '800',
-  },
-  close: {
-    color: '#B42318',
-    fontSize: 15,
-    fontWeight: 'bold',
-  },
-  description: {
-    fontSize: 14,
-    color: '#657368',
-    lineHeight: 21,
-  },
+  title: { ...yazi.baslik2, color: renk.metinTers },
+  content: { padding: bosluk.sayfa, paddingTop: bosluk.xs, gap: bosluk.md },
+  description: { ...yazi.govde, color: renk.metinTersIkincil },
   cameraContainer: {
-    height: 310,
-    borderRadius: 18,
+    height: 320,
+    borderRadius: kose.xl,
     overflow: 'hidden',
-    backgroundColor: '#183D2A',
+    backgroundColor: renk.orman,
     justifyContent: 'center',
   },
- camera: {
-  ...StyleSheet.absoluteFill,
-},
-  scanFrame: {
-    alignSelf: 'center',
-    width: '83%',
-    height: 135,
-    borderWidth: 3,
-    borderColor: '#76E69B',
-    borderRadius: 12,
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    padding: 10,
-  },
-  scanText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    padding: 5,
-    borderRadius: 5,
-  },
+  camera: { ...StyleSheet.absoluteFill },
+  scanFrame: { alignSelf: 'center', width: '80%', height: 150 },
+  kose: { position: 'absolute', width: KOSE, height: KOSE, borderColor: renk.taze },
+  koseSolUst: { left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 14 },
+  koseSagUst: { right: 0, top: 0, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 14 },
+  koseSolAlt: { left: 0, bottom: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderBottomLeftRadius: 14 },
+  koseSagAlt: { right: 0, bottom: 0, borderRightWidth: 4, borderBottomWidth: 4, borderBottomRightRadius: 14 },
   permissionBox: {
-    height: 210,
-    backgroundColor: '#E8F3EC',
-    borderRadius: 16,
+    minHeight: 240,
+    backgroundColor: renk.orman,
+    borderRadius: kose.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
-    gap: 15,
+    padding: bosluk.lg,
+    gap: bosluk.md,
   },
-  permissionText: {
-    color: '#405848',
-    textAlign: 'center',
-  },
-  permissionButton: {
-    backgroundColor: '#247A43',
-    padding: 13,
-    borderRadius: 10,
-  },
-  manualBox: {
-    backgroundColor: '#FFFFFF',
-    padding: 17,
-    borderRadius: 14,
-    gap: 12,
-  },
-  manualTitle: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    color: '#183D2A',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#D9E5DC',
-    borderRadius: 10,
-    padding: 13,
-    color: '#222222',
-    fontSize: 16,
-  },
-  manualButton: {
-    backgroundColor: '#247A43',
-    borderRadius: 10,
-    padding: 14,
+  izinIkon: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: renk.ormanAcik,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-  error: {
-    color: '#B42318',
-    fontSize: 13,
-  },
-  footer: {
-    color: '#77867B',
-    fontSize: 12,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
+  permissionText: { color: renk.metinTers, textAlign: 'center', ...yazi.govde },
+  manualBox: { backgroundColor: renk.krem, padding: bosluk.md, borderRadius: kose.lg, gap: bosluk.sm },
+  manualTitle: { ...yazi.baslik3, color: renk.metin },
+  footer: { color: renk.metinTersIkincil, fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });
