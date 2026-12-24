@@ -25,7 +25,7 @@ Bu belge, projeyi sunarken her değerlendirme kriterini **hangi dosyada nasıl k
 | 6 | API / veri kaynağı | `src/services/barkod-servisi.ts`: Open Food Facts REST API (`fetch`, zaman aşımı, hata yönetimi); yerel veri kaynağı: `expo-sqlite/kv-store` |
 | 7 | Login | `giris.tsx` + `profil-context.tsx`: hesap oluşturma, PIN ile giriş, beni hatırla, çıkış, hesap değiştirme, PIN değiştirme |
 | 8 | UI/UX | Ortak tasarım sistemi `src/tasarim/` (renk, boşluk, tipografi, bileşenler), Reanimated animasyonları, erişilebilirlik etiketleri, boş durum ekranları |
-| 9 | Kod kalitesi ve mimari | TypeScript strict, ESLint (`npm run lint`), birim testleri (`npm test`, 13 test), katmanlı yapı: `app/` (ekranlar) · `components/` · `context/` · `hooks/` · `services/` · `utils/` · `tasarim/` |
+| 9 | Kod kalitesi ve mimari | TypeScript strict, ESLint (`npm run lint`), birim testleri (`npm test`, 50 test), katmanlı yapı: `app/` (ekranlar) · `components/` · `context/` · `hooks/` · `services/` · `utils/` · `tasarim/` |
 
 ## 3. Giriş sistemi nasıl çalışıyor?
 

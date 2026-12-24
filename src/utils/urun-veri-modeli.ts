@@ -74,37 +74,6 @@ export type UygulamaVerisi = {
   gecmis: GecmisKaydi[];
   satinAlmalar: SatinAlmaKaydi[];
 };
-export type DurumTuru =
-  | 'gecmis'
-  | 'yaklasan'
-  | 'normal'
-  | 'gecersiz';
-export const DURUM_RENKLERI = {
-  gecmis: {
-    arkaPlan: '#FFF0EF',
-    kenar: '#F5C4C0',
-    metin: '#B42318',
-    etiket: '#FDE0DD',
-  },
-  yaklasan: {
-    arkaPlan: '#FFF5E6',
-    kenar: '#F4D1A2',
-    metin: '#A56112',
-    etiket: '#FFE5BC',
-  },
-  normal: {
-    arkaPlan: '#EDF8EE',
-    kenar: '#B9DEC3',
-    metin: '#247A43',
-    etiket: '#D7EFDC',
-  },
-  gecersiz: {
-    arkaPlan: '#F2F2F2',
-    kenar: '#CCCCCC',
-    metin: '#666666',
-    etiket: '#E5E5E5',
-  },
-};
 // Benzersiz kayıt kimliği oluşturur.
 export function yeniId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -175,47 +144,6 @@ export function kalanGun(tarih: string): number | null {
   return Math.round(
     (hedef.getTime() - bugunUTC) / (24 * 60 * 60 * 1000)
   );
-}
-// Tarih durumunu belirler.
-export function durumBilgisi(tarih: string): {
-  metin: string;
-  tur: DurumTuru;
-  etiket: string;
-} {
-  const gun = kalanGun(tarih);
-  if (gun === null) {
-    return {
-      metin: 'Geçersiz tarih',
-      tur: 'gecersiz',
-      etiket: 'Kontrol gerekli',
-    };
-  }
-  if (gun < 0) {
-    return {
-      metin: `Son tüketim tarihi ${Math.abs(gun)} gün önce geçti`,
-      tur: 'gecmis',
-      etiket: 'Tarihi geçmiş',
-    };
-  }
-  if (gun === 0) {
-    return {
-      metin: 'Bugün son gün!',
-      tur: 'yaklasan',
-      etiket: 'Bugün son gün',
-    };
-  }
-  if (gun <= 3) {
-    return {
-      metin: `${gun} gün kaldı`,
-      tur: 'yaklasan',
-      etiket: 'Yaklaşıyor',
-    };
-  }
-  return {
-    metin: `${gun} gün kaldı`,
-    tur: 'normal',
-    etiket: 'Süresi var',
-  };
 }
 // Kullanıcının girdiği miktarı doğrular.
 export function miktariDuzenle(giris: string): number | null {

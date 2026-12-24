@@ -59,7 +59,6 @@ export const kose = {
 const rakam: TextStyle = { fontVariant: ['tabular-nums'] };
 
 export const yazi = {
-  dev: { fontSize: 52, lineHeight: 56, fontWeight: '800', letterSpacing: -2, ...rakam },
   baslik1: { fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.8 },
   baslik2: { fontSize: 22, lineHeight: 28, fontWeight: '800', letterSpacing: -0.4 },
   baslik3: { fontSize: 17, lineHeight: 22, fontWeight: '700', letterSpacing: -0.2 },

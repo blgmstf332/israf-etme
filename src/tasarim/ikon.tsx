@@ -8,7 +8,6 @@ import type { Kategori } from '@/utils/urun-veri-modeli';
 import { renk } from './tema';
 
 const IKONLAR = {
-  ev: { ios: 'house.fill', android: 'home' },
   stok: { ios: 'shippingbox.fill', android: 'inventory_2' },
   gecmis: { ios: 'clock.arrow.circlepath', android: 'history' },
   istatistik: { ios: 'chart.bar.fill', android: 'bar_chart' },
@@ -40,15 +39,12 @@ const IKONLAR = {
   bilgi: { ios: 'info.circle.fill', android: 'info' },
   kilit: { ios: 'lock.fill', android: 'lock' },
   fis: { ios: 'list.bullet.rectangle', android: 'receipt_long' },
-  ozel: { ios: 'sparkles', android: 'auto_awesome' },
   geriDonusum: { ios: 'arrow.3.trianglepath', android: 'recycling' },
   dosya: { ios: 'doc.text.fill', android: 'description' },
   terazi: { ios: 'scalemass.fill', android: 'scale' },
   damla: { ios: 'drop.fill', android: 'water_drop' },
   kutu: { ios: 'shippingbox', android: 'package_2' },
   kutlama: { ios: 'party.popper.fill', android: 'celebration' },
-  trendYukari: { ios: 'chart.line.uptrend.xyaxis', android: 'trending_up' },
-  filtre: { ios: 'line.3.horizontal.decrease', android: 'filter_list' },
   // Hesap ve dolaplar
   kisi: { ios: 'person.crop.circle.fill', android: 'account_circle' },
   kisiEkle: { ios: 'person.badge.plus', android: 'person_add' },

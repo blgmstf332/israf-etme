@@ -13,10 +13,10 @@ export const VARSAYILAN_ALISVERIS_KEY = 'israfetme_alisveris_v1';
 const BILDIRIM_TERCIH_KEY = 'israfetme_bildirim_aktif_v1';
 
 export const DOLAP_TURLERI = [
-  { value: 'buzdolabi', label: 'Buzdolabı', ikon: '🧊' },
-  { value: 'dondurucu', label: 'Dondurucu', ikon: '❄️' },
-  { value: 'kiler', label: 'Kiler', ikon: '🥫' },
-  { value: 'diger', label: 'Diğer', ikon: '📦' },
+  { value: 'buzdolabi', label: 'Buzdolabı' },
+  { value: 'dondurucu', label: 'Dondurucu' },
+  { value: 'kiler', label: 'Kiler' },
+  { value: 'diger', label: 'Diğer' },
 ] as const;
 
 export type DolapTuru = (typeof DOLAP_TURLERI)[number]['value'];
@@ -62,10 +62,6 @@ export type ProfilKaydi = {
 
 export const PROFIL_ADI_SINIRI = 24;
 export const DOLAP_ADI_SINIRI = 24;
-
-export function dolapIkonu(tur: DolapTuru): string {
-  return DOLAP_TURLERI.find((t) => t.value === tur)?.ikon ?? '📦';
-}
 
 // Tasarım sistemindeki ikon adı (src/tasarim/ikon.tsx).
 export function dolapIkonAdi(tur: DolapTuru): 'buzdolabi' | 'dondurucu' | 'kiler' | 'kutu' {
