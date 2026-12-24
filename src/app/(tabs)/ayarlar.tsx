@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
 
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
@@ -51,6 +52,7 @@ function BilgiSatir({ etiket, deger }: { etiket: string; deger: string }) {
 }
 
 export default function AyarlarSayfasi() {
+  const router = useRouter();
   const c = useIsrafetmeController();
   const surum = Constants.expoConfig?.version ?? 'Bilinmiyor';
   const islemKilitli = !c.yuklendi || c.yuklemeHatasi || c.yedeklemeMesgul;
@@ -141,6 +143,14 @@ export default function AyarlarSayfasi() {
           <BilgiSatir etiket="Sürüm" deger={surum} />
           <Ayirici />
           <BilgiSatir etiket="Yerel depolama" deger="SQLite KV Store" />
+        </View>
+        <View style={[styles.grup, { marginTop: bosluk.sm }]}>
+          <AyarSatiri
+            ikon="bilgi"
+            baslik="Fotoğraf kaynakları"
+            aciklama="Ürün fotoğraflarının sahipleri ve lisansları."
+            onPress={() => router.push('/fotograf-kaynaklari')}
+          />
         </View>
       </Giris>
 
