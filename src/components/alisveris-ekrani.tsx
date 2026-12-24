@@ -12,7 +12,8 @@ import {
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { KategoriKutusu } from '@/components/urun-karti';
+import { UrunGorseli } from '@/components/urun-gorseli';
+import { UrunOnerileri } from '@/components/urun-onerileri';
 import {
     Basilabilir,
     BolumBasligi,
@@ -438,6 +439,14 @@ export function AlisverisEkrani({
               maxLength={80}
               accessibilityLabel="Ürün adı"
             />
+            <UrunOnerileri
+              yazilan={ad}
+              onSec={(urun) => {
+                setAd(urun.ad);
+                setKategori(urun.kategori);
+                if (miktar === '1') setBirim(urun.birim);
+              }}
+            />
             <View style={styles.satir}>
               <GirdiAlani
                 placeholder="Miktar"
@@ -512,7 +521,7 @@ export function AlisverisEkrani({
                   style={styles.productCard}
                 >
                   <View style={styles.productHeader}>
-                    <KategoriKutusu kategori={urun.kategori} boyut={44} />
+                    <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.productName} numberOfLines={2}>{urun.ad}</Text>
                       <Text style={styles.categoryText}>

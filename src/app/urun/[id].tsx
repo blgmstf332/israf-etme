@@ -4,7 +4,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MiktarIslemiModal } from '@/components/miktar-islemi-modal';
-import { KategoriKutusu } from '@/components/urun-karti';
+import { UrunGorseli } from '@/components/urun-gorseli';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import {
   Ayirici,
@@ -103,7 +103,7 @@ export default function UrunDetaySayfasi() {
       {/* Kahraman alanı: durum rengiyle */}
       <Giris sira={0} style={[styles.hero, { backgroundColor: r.zemin }]}>
         <View style={styles.heroUst}>
-          <KategoriKutusu kategori={urun.kategori} boyut={56} />
+          <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={84} />
           <View style={[styles.durumEtiket, { backgroundColor: renk.beyaz }]}>
             <Ikon ad={stokUrunu ? 'stok' : 'gecmis'} boyut={14} renk={renk.metinIkincil} />
             <Text style={styles.durumEtiketYazi}>{stokUrunu ? 'Stokta' : 'Stokta yok'}</Text>
