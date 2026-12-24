@@ -1,5 +1,6 @@
 // Türkiye'de evlerde en sık bulunan ürünlerin çevrimdışı kataloğu.
-// Yeni ürün eklemek için: buraya bir satır, src/katalog/urun-gorselleri.ts içine de görselini ekle.
+// Yeni ürün eklemek için: buraya bir satır, assets/urunler içine 240x240 .webp fotoğraf,
+// urun-gorselleri.ts ve fotograf-kaynaklari.ts içine de aynı anahtarla birer kayıt ekle.
 import type { Birim, Kategori } from '@/utils/urun-veri-modeli';
 
 export type KatalogUrunu = {
