@@ -54,7 +54,7 @@ function BilgiSatir({ etiket, deger }: { etiket: string; deger: string }) {
 
 export default function AyarlarSayfasi() {
   const router = useRouter();
-  const router = useRouter();
+  const c = useIsrafetmeController();
   const { aktifProfil, cikisYap } = useProfil();
   const surum = Constants.expoConfig?.version ?? 'Bilinmiyor';
   const islemKilitli = !c.yuklendi || c.yuklemeHatasi || c.yedeklemeMesgul;
