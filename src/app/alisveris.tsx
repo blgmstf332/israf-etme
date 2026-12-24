@@ -32,6 +32,7 @@ export default function AlisverisSayfasi() {
         onClose={() => router.back()}
         depoAnahtari={aktifProfil.alisverisAnahtari}
         stokUrunleri={veriler.urunler}
+        gecmis={veriler.gecmis}
         onStogaAktar={(urun) => {
           setVeriler((onceki) => ({
             ...onceki,

@@ -176,7 +176,7 @@ function nedeneGoreOneri(neden: IsrafNedeni | null, ad: string): string {
 }
 
 /** Ürün adı bazında son kayıtlarda israf oranı yüksek olanları bulur. */
-function urunUyarilariniHesapla(gecmis: GecmisKaydi[]): Map<string, UrunUyarisi> {
+export function urunUyarilariniHesapla(gecmis: GecmisKaydi[]): Map<string, UrunUyarisi> {
   const gruplar = new Map<string, GecmisKaydi[]>();
   for (const k of gecmis) {
     const anahtar = urunAnahtari(k.ad);

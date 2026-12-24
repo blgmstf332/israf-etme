@@ -1,6 +1,6 @@
 // Alışveriş listesinin kayıt biçimi ve doğrulaması.
 // Ekran ve yedekten geri yükleme aynı kuralları kullanır.
-import { BIRIMLER, KATEGORILER, type Birim, type Kategori } from '@/utils/urun-veri-modeli';
+import { BIRIMLER, KATEGORILER, miktariGoster, type Birim, type Kategori } from '@/utils/urun-veri-modeli';
 
 export type AlisverisUrunu = {
   id: string;
@@ -43,4 +43,23 @@ export function listeyiDuzenle(veri: unknown): AlisverisUrunu[] {
       birim: kayit.birim as Birim,
     };
   });
+}
+
+const iki = (n: number) => String(n).padStart(2, '0');
+
+// Listeyi kategoriye göre gruplanmış, işaretlenebilir düz metne çevirir.
+export function listeMetni(liste: AlisverisUrunu[], tarih: Date = new Date()): string {
+  const satirlar = [`Alışveriş listem (${iki(tarih.getDate())}.${iki(tarih.getMonth() + 1)}.${tarih.getFullYear()})`, ''];
+  for (const kategori of KATEGORILER) {
+    const urunler = liste.filter((u) => u.kategori === kategori);
+    if (urunler.length === 0) continue;
+    satirlar.push(kategori, ...urunler.map((u) => `[ ] ${u.ad} - ${miktariGoster(u.miktar)} ${u.birim}`), '');
+  }
+  return satirlar.join('\n');
+}
+
+// Saat de yazılır; aynı gün ikinci kez kaydedilen liste ayırt edilir.
+export function listeDosyaAdi(tarih: Date = new Date()): string {
+  const gun = `${tarih.getFullYear()}-${iki(tarih.getMonth() + 1)}-${iki(tarih.getDate())}`;
+  return `alisveris-listesi-${gun}-${iki(tarih.getHours())}${iki(tarih.getMinutes())}.txt`;
 }

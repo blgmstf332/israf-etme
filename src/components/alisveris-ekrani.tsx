@@ -1,6 +1,6 @@
 
 import Storage from 'expo-sqlite/kv-store';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Alert,
     Modal,
@@ -13,8 +13,11 @@ import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { gecmisTarihiOnayla, TarihBilinmiyor } from '@/components/tarih-bilinmiyor';
+import { IstekOnerileri } from '@/components/istek-onerileri';
 import { UrunGorseli } from '@/components/urun-gorseli';
 import { UrunOnerileri } from '@/components/urun-onerileri';
+import type { KatalogUrunu } from '@/katalog/urun-katalogu';
+import { listeyiPaylas, listeyiTelefonaKaydet } from '@/services/liste-disa-aktar';
 import {
     Basilabilir,
     BolumBasligi,
@@ -39,6 +42,7 @@ import {
     tarihiDuzenle,
     yeniId,
     type Birim,
+    type GecmisKaydi,
     type Kategori,
 } from '@/utils/urun-veri-modeli';
 
@@ -57,6 +61,8 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   stokUrunleri: { ad: string }[];
+  // Öneri sırası ve israf uyarısı için.
+  gecmis: GecmisKaydi[];
   onStogaAktar: (urun: StogaAktarilacakUrun) => void;
   // Aktif profilin alışveriş listesi anahtarı.
   depoAnahtari?: string;
@@ -71,6 +77,7 @@ export function AlisverisEkrani({
   visible,
   onClose,
   stokUrunleri,
+  gecmis,
   onStogaAktar,
   depoAnahtari = STORAGE_KEY,
 }: Props) {
@@ -204,6 +211,42 @@ export function AlisverisEkrani({
     setMiktar('1');
     setBirim('Adet');
     setKategori('Diğer');
+  };
+
+  const evdekiler = useMemo(
+    () => [...stokUrunleri, ...liste].map((urun) => urun.ad),
+    [stokUrunleri, liste]
+  );
+
+  // Öneriyi tek dokunuşla ekle; hızlı çift dokunuş ikinci kayıt oluşturmaz.
+  const oneriEkle = (urun: KatalogUrunu) => {
+    if (!yuklendi) return;
+    setListe((onceki) =>
+      onceki.some((item) => isimAnahtari(item.ad) === isimAnahtari(urun.ad))
+        ? onceki
+        : [...onceki, { id: yeniId(), ad: urun.ad, miktar: 1, birim: urun.birim, kategori: urun.kategori }]
+    );
+  };
+
+  const [disaAktariliyor, setDisaAktariliyor] = useState(false);
+  const telefonaKaydet = async () => {
+    setDisaAktariliyor(true);
+    try {
+      const dosyaAdi = await listeyiTelefonaKaydet(liste);
+      if (dosyaAdi) Alert.alert('Liste kaydedildi', `Seçtiğin klasörde: ${dosyaAdi}`);
+    } catch (hata) {
+      console.error('Alışveriş listesi telefona kaydedilemedi:', hata);
+      Alert.alert('Kaydedilemedi', 'Liste bu klasöre yazılamadı. Başka bir klasör seçmeyi dene.');
+    }
+    setDisaAktariliyor(false);
+  };
+  const paylas = async () => {
+    try {
+      await listeyiPaylas(liste);
+    } catch (hata) {
+      console.error('Alışveriş listesi paylaşılamadı:', hata);
+      Alert.alert('Paylaşılamadı', 'Liste paylaşılırken bir sorun oluştu.');
+    }
   };
 
   // Yanlış eklenen ürünleri listeden kaldır.
@@ -396,7 +439,24 @@ export function AlisverisEkrani({
             />
           </Animated.View>
 
+          {yuklendi && <IstekOnerileri evdekiler={evdekiler} gecmis={gecmis} onEkle={oneriEkle} />}
+
           <BolumBasligi baslik="Alınacaklar" sayi={liste.length} />
+
+          {liste.length > 0 && (
+            <View style={styles.actionRow}>
+              <Buton
+                baslik="Telefona kaydet"
+                ikon="indir"
+                tur="ikincil"
+                kucuk
+                onPress={telefonaKaydet}
+                disabled={disaAktariliyor}
+                style={{ flex: 1.4 }}
+              />
+              <Buton baslik="Paylaş" ikon="paylas" tur="ikincil" kucuk onPress={paylas} style={{ flex: 1 }} />
+            </View>
+          )}
 
           {!yuklendi ? (
             <BosDurum
