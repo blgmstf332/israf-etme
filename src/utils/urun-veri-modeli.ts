@@ -10,6 +10,7 @@ export const KATEGORILER = [
   'Diğer',
 ] as const;
 export const BIRIMLER = ['Adet', 'kg', 'g', 'L', 'mL'] as const;
+const EN_BUYUK_MIKTAR = 1000000;
 export type Kategori = (typeof KATEGORILER)[number];
 export type Birim = (typeof BIRIMLER)[number];
 export type Urun = {
@@ -215,8 +216,9 @@ export function miktariDuzenle(giris: string): number | null {
   if (!/^\d+(\.\d+)?$/.test(metin)) {
     return null;
   }
-  const sayi = Number(metin);
-  if (!Number.isFinite(sayi) || sayi <= 0) {
+  // Stok hesapları 6 ondalık basamakla yapılır.
+  const sayi = Math.round(Number(metin) * 1000000) / 1000000;
+  if (!Number.isFinite(sayi) || sayi <= 0 || sayi > EN_BUYUK_MIKTAR) {
     return null;
   }
   return sayi;

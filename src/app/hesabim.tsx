@@ -59,14 +59,18 @@ export default function HesabimEkrani() {
     setPinHatasi(undefined);
   };
 
-  const pinKaydet = (kaldir: boolean) => {
+  const pinKaydet = async (kaldir: boolean) => {
     if (!kaldir && yeniPin !== yeniPinTekrar) {
       setPinHatasi('Yeni PIN\'ler aynı değil.');
       return;
     }
-    const sonuc = pinDegistir(mevcutPin, kaldir ? null : yeniPin);
+    const sonuc = await pinDegistir(mevcutPin, kaldir ? null : yeniPin);
     if (!sonuc.basarili) {
-      setPinHatasi(sonuc.hata);
+      setPinHatasi(
+        sonuc.kilitBitis
+          ? `${sonuc.hata} ${Math.ceil((sonuc.kilitBitis - Date.now()) / 1000)} saniye sonra tekrar dene.`
+          : sonuc.hata
+      );
       return;
     }
     pinFormunuKapat();
@@ -208,10 +212,10 @@ export default function HesabimEkrani() {
             />
             <View style={styles.butonlar}>
               <Buton baslik="Vazgeç" tur="hayalet" kucuk onPress={pinFormunuKapat} style={styles.esnek} />
-              <Buton baslik="Kaydet" ikon="onay" kucuk onPress={() => pinKaydet(false)} style={styles.esnek} />
+              <Buton baslik="Kaydet" ikon="onay" kucuk onPress={() => { void pinKaydet(false); }} style={styles.esnek} />
             </View>
             {aktifProfil.pin && (
-              <Buton baslik="PIN'i kaldır" tur="tehlike" kucuk onPress={() => pinKaydet(true)} />
+              <Buton baslik="PIN'i kaldır" tur="tehlike" kucuk onPress={() => { void pinKaydet(true); }} />
             )}
           </View>
         )}

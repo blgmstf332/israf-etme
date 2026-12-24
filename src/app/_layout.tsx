@@ -71,6 +71,7 @@ function AktifHesap() {
           <Stack.Screen name="alisveris" />
           <Stack.Screen name="israf-kocu" />
           <Stack.Screen name="hesabim" />
+          <Stack.Screen name="fotograf-kaynaklari" />
         </Stack.Protected>
       </Stack>
     </UygulamaProvider>

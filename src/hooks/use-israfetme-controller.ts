@@ -31,6 +31,7 @@ import {
 } from '@/utils/urun-veri-modeli';
 import { urununDolapId } from '@/utils/profil-modeli';
 import {
+  eskiPaylasimlariSil,
   yedekDosyasiSec,
   yedekOlustur,
   type YedekDolabi,
@@ -54,6 +55,7 @@ export function useIsrafetmeController() {
     dolapFiltresi,
     setDolapFiltresi,
     dolaplariIceAktar,
+    yedekKimlikleri,
   } = useProfil();
   const STORAGE_KEY = aktifProfil.veriAnahtari;
   const ALISVERIS_STORAGE_KEY = aktifProfil.alisverisAnahtari;
@@ -244,10 +246,21 @@ const yedegiPaylas = async () => {
 
 // Doğrulanan yedeği uygulamaya uygular.
 const yedekVerileriniUygula = async (
-  yeniVeriler: UygulamaVerisi,
+  yedekVerileri: UygulamaVerisi,
   yeniAlisverisKaydi: string | null,
-  yedekDolaplari: YedekDolabi[] = []
+  yedektekiDolaplar: YedekDolabi[] = []
 ) => {
+  // Yedek bu telefondaki başka bir hesaptan alınmış olabilir; ürünler kendi dolabında kalsın.
+  const kimlikler = yedekKimlikleri(yedektekiDolaplar);
+  const uyarla = <T extends { dolapId?: string }>(kayit: T): T =>
+    kayit.dolapId ? { ...kayit, dolapId: kimlikler.get(kayit.dolapId) ?? kayit.dolapId } : kayit;
+  const yeniVeriler: UygulamaVerisi = {
+    urunler: yedekVerileri.urunler.map(uyarla),
+    gecmis: yedekVerileri.gecmis.map(uyarla),
+    satinAlmalar: yedekVerileri.satinAlmalar.map(uyarla),
+  };
+  const yedekDolaplari = yedektekiDolaplar.map((d) => ({ ...d, id: kimlikler.get(d.id) ?? d.id }));
+
   setYedeklemeMesgul(true);
 
   try {
@@ -482,6 +495,7 @@ const satirlar = filtrelenmisGecmis.map((kayit) => {
       `israfetme-gecmis-${Date.now()}.csv`
     );
 
+    eskiPaylasimlariSil();
     dosya.create();
     await dosya.write(csvIcerigi);
 
@@ -881,6 +895,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     dolapIdBul,
     dolabiBosalt,
     gecmisKaydiSil,
+    gecmisKayitlariniSil,
     gecmisiTemizle,
     veriler,
     setVeriler,

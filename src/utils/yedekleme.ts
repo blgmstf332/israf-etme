@@ -4,6 +4,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import Storage from 'expo-sqlite/kv-store';
 
+import { listeyiDuzenle } from '@/utils/alisveris-modeli';
 import {
   DOLAP_TURLERI,
   type DolapTuru,
@@ -40,20 +41,30 @@ function dolaplariOku(veri: unknown): YedekDolabi[] {
   });
 }
 
-// Alışveriş kaydını orijinal biçimiyle saklıyoruz.
-// Böylece mevcut alışveriş veri yapısını değiştirmiyoruz.
-function alisverisKaydiniDogrula(kayit: string | null) {
+// Alışveriş kaydı orijinal biçimiyle saklanır; ekranın okuyamayacağı
+// bir kayıt yedekten geri yüklenmesin diye önce doğrulanır.
+export function alisverisKaydiniDogrula(kayit: string | null) {
   if (kayit === null) return;
+  listeyiDuzenle(jsonOku(kayit, 'Alışveriş listesi verisi geçersiz.'));
+}
 
-  const veri: unknown = JSON.parse(kayit);
+function jsonOku(metin: string, hataMesaji: string): unknown {
+  try {
+    return JSON.parse(metin);
+  } catch {
+    throw new Error(hataMesaji);
+  }
+}
 
-  if (
-    typeof veri !== 'object' ||
-    veri === null ||
-    Array.isArray(veri) === false &&
-      Object.getPrototypeOf(veri) !== Object.prototype
-  ) {
-    throw new Error('Alışveriş listesi verisi geçersiz.');
+// Paylaşım için üretilen dosyalar kişisel kayıt içerir. Paylaşılan uygulama dosyayı
+// geç okuyabildiği için hemen değil, bir sonraki paylaşımda silinir.
+export function eskiPaylasimlariSil() {
+  try {
+    for (const oge of Paths.cache.list()) {
+      if (oge instanceof File && oge.name.startsWith('israfetme-')) oge.delete();
+    }
+  } catch (hata) {
+    console.error('Eski paylaşım dosyaları silinemedi:', hata);
   }
 }
 
@@ -84,6 +95,8 @@ export async function yedekOlustur(
   };
 
   const icerik = JSON.stringify(yedek, null, 2);
+
+  eskiPaylasimlariSil();
 
   const dosya = new File(
     Paths.cache,
@@ -126,13 +139,23 @@ export async function yedekDosyasiSec():
   }
 
   const dosya = new File(secilen.uri);
-  const icerik = await dosya.text();
+  let icerik: string;
+  try {
+    icerik = await dosya.text();
+  } finally {
+    // Seçicinin önbelleğe aldığı kopyayı bırakma; kullanıcının asıl dosyası durur.
+    try {
+      dosya.delete();
+    } catch (hata) {
+      console.error('Yedeğin geçici kopyası silinemedi:', hata);
+    }
+  }
 
   if (icerik.length > MAKSIMUM_DOSYA_BOYUTU) {
     throw new Error('Yedek dosyası çok büyük.');
   }
 
-  const okunan: unknown = JSON.parse(icerik);
+  const okunan = jsonOku(icerik, 'Dosya geçerli bir yedek değil.');
 
   if (
     typeof okunan !== 'object' ||

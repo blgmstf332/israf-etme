@@ -27,34 +27,22 @@ import {
 } from '@/tasarim/bilesenler';
 import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
+import { listeyiDuzenle, type AlisverisUrunu } from '@/utils/alisveris-modeli';
 import { gunSonrasi, HIZLI_TARIHLER, tarihMaskesi } from '@/utils/form-yardimcilari';
+import {
+    BIRIMLER,
+    KATEGORILER,
+    miktariDuzenle,
+    miktariGoster,
+    tarihiDuzenle,
+    yeniId,
+    type Birim,
+    type Kategori,
+} from '@/utils/urun-veri-modeli';
 
 // Alışveriş listesinin SQLite kayıt anahtarı
 // Varsayılan anahtar; profiller kendi anahtarlarını prop ile verir.
 const STORAGE_KEY = 'israfetme_alisveris_v1';
-
-const KATEGORILER = [
-  'Süt Ürünleri',
-  'Sebze & Meyve',
-  'Et & Balık',
-  'Bakliyat & Tahıl',
-  'İçecek',
-  'Diğer',
-] as const;
-
-const BIRIMLER = ['Adet', 'kg', 'g', 'L', 'mL'] as const;
-
-type Kategori = (typeof KATEGORILER)[number];
-type Birim = (typeof BIRIMLER)[number];
-
-// Alışveriş listesindeki ürün
-type AlisverisUrunu = {
-  id: string;
-  ad: string;
-  miktar: number;
-  birim: Birim;
-  kategori: Kategori;
-};
 
 // Stoğa gönderilecek ürün
 type StogaAktarilacakUrun = Omit<AlisverisUrunu, 'id'> & {
@@ -70,107 +58,6 @@ type Props = {
   // Aktif profilin alışveriş listesi anahtarı.
   depoAnahtari?: string;
 };
-
-function yeniId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-// Miktar doğrulama: 2 veya 2,5 veya 2.5
-function miktariDuzenle(giris: string): number | null {
-  const metin = giris.trim().replace(',', '.');
-
-  if (!/^\d+(\.\d+)?$/.test(metin)) {
-    return null;
-  }
-
-  const sayi = Number(metin);
-
-  return Number.isFinite(sayi) && sayi > 0 ? sayi : null;
-}
-
-function miktariGoster(miktar: number): string {
-  return String(miktar).replace('.', ',');
-}
-
-// Tarihi YYYY-AA-GG biçimine dönüştürür.
-function tarihiDuzenle(giris: string): string | null {
-  const parcalar = giris.trim().split(/\D+/);
-
-  if (parcalar.length !== 3) return null;
-
-  let gunMetni: string;
-  let ayMetni: string;
-  let yilMetni: string;
-
-  if (parcalar[0].length === 4) {
-    [yilMetni, ayMetni, gunMetni] = parcalar;
-  } else {
-    [gunMetni, ayMetni, yilMetni] = parcalar;
-  }
-
-  if (
-    gunMetni.length < 1 ||
-    gunMetni.length > 2 ||
-    ayMetni.length < 1 ||
-    ayMetni.length > 2 ||
-    yilMetni.length !== 4
-  ) {
-    return null;
-  }
-
-  const gun = Number(gunMetni);
-  const ay = Number(ayMetni);
-  const yil = Number(yilMetni);
-
-  if (yil < 1000 || yil > 9999) return null;
-
-  const kontrol = new Date(Date.UTC(yil, ay - 1, gun));
-
-  if (
-    kontrol.getUTCFullYear() !== yil ||
-    kontrol.getUTCMonth() !== ay - 1 ||
-    kontrol.getUTCDate() !== gun
-  ) {
-    return null;
-  }
-
-  return `${yil}-${String(ay).padStart(2, '0')}-${String(gun).padStart(2, '0')}`;
-}
-
-// Kayıtları güvenli şekilde okur.
-function listeyiDuzenle(veri: unknown): AlisverisUrunu[] {
-  if (!Array.isArray(veri)) {
-    throw new Error('Alışveriş listesi geçersiz.');
-  }
-
-  return veri.map((ham: unknown) => {
-    if (typeof ham !== 'object' || ham === null) {
-      throw new Error('Alışveriş kaydı geçersiz.');
-    }
-
-    const kayit = ham as Record<string, unknown>;
-
-    if (
-      typeof kayit.id !== 'string' ||
-      typeof kayit.ad !== 'string' ||
-      typeof kayit.miktar !== 'number' ||
-      !Number.isFinite(kayit.miktar) ||
-      kayit.miktar <= 0 ||
-      !KATEGORILER.some((k) => k === kayit.kategori) ||
-      !BIRIMLER.some((b) => b === kayit.birim)
-    ) {
-      throw new Error('Eksik veya geçersiz alışveriş kaydı.');
-    }
-
-    return {
-      id: kayit.id,
-      ad: kayit.ad,
-      miktar: kayit.miktar,
-      kategori: kayit.kategori as Kategori,
-      birim: kayit.birim as Birim,
-    };
-  });
-}
 
 // Türkçe büyük/küçük harf duyarlı olmayan karşılaştırma
 function isimAnahtari(ad: string): string {

@@ -143,6 +143,19 @@ export function urununDolapId(
   return varsayilanDolapId;
 }
 
+// Yedek, aynı telefondaki başka bir hesaptan geliyorsa dolap kimlikleri çakışır.
+// Çakışan dolaplara bu hesaba özgü, her seferinde aynı olan yeni bir kimlik verilir.
+export function yedekDolapKimlikleri(
+  yedekDolaplari: Pick<Dolap, 'id'>[],
+  tumDolaplar: Pick<Dolap, 'id' | 'profilId'>[],
+  profilId: string
+): Map<string, string> {
+  const baskasinin = new Set(tumDolaplar.filter((d) => d.profilId !== profilId).map((d) => d.id));
+  return new Map(
+    yedekDolaplari.map((d) => [d.id, baskasinin.has(d.id) ? `${d.id}__${profilId}` : d.id])
+  );
+}
+
 function metinMi(deger: unknown): deger is string {
   return typeof deger === 'string' && deger.length > 0;
 }

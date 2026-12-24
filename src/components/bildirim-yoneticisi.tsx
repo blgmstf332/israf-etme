@@ -1,31 +1,24 @@
 
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Platform,
   StyleSheet,
   Text,
   View
 } from 'react-native';
 
+import { planlariOlustur, type HatirlatmaUrunu as Urun, type Plan } from '@/utils/hatirlatma-plani';
 import { verileriDuzenle } from '@/utils/urun-veri-modeli';
 import { Buton } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 
 const TERCIH_KEY = 'israfetme_bildirim_aktif_v1';
-
-// 3 gün önce, 1 gün önce ve son gün
-const HATIRLATMA_GUNLERI = [3, 1, 0] as const;
-
-type Urun = {
-  id: string;
-  ad: string;
-  sonTarih: string;
-  // Birden fazla profil varsa bildirimde profil adı gösterilir.
-  etiket?: string;
-};
+const KANAL_ID = 'son-tuketim';
 
 // Aktif olmayan profillerin kayıt anahtarları.
 export type BildirimKaynagi = { etiket: string; veriAnahtari: string };
@@ -59,14 +52,6 @@ async function tumUrunleriTopla(
   return sonuc;
 }
 
-type Plan = {
-  anahtar: string;
-  urunAdi: string;
-  etiket?: string;
-  kacGunOnce: number;
-  tarih: Date;
-};
-
 // Uygulama açıkken de bildirim gösterilsin.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -77,76 +62,18 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// Android'de bildirim kanalı oluşturur.
+// Android 13+ bildirim izni penceresini ancak bir kanal varsa gösterir.
 async function kanalHazirla() {
- return;
-}
-
-// YYYY-MM-DD tarihini doğrular ve yerel saatte 09.00'a ayarlar.
-function sonGunTarihi(metin: string): Date | null {
-  const eslesme = /^(\d{4})-(\d{2})-(\d{2})$/.exec(metin);
-
-  if (!eslesme) return null;
-
-  const yil = Number(eslesme[1]);
-  const ay = Number(eslesme[2]);
-  const gun = Number(eslesme[3]);
-
-  const tarih = new Date(yil, ay - 1, gun, 9, 0, 0, 0);
-
-  if (
-    tarih.getFullYear() !== yil ||
-    tarih.getMonth() !== ay - 1 ||
-    tarih.getDate() !== gun
-  ) {
-    return null;
+  if (Platform.OS !== 'android') return;
+  try {
+    await Notifications.setNotificationChannelAsync(KANAL_ID, {
+      name: 'Son tüketim hatırlatmaları',
+      importance: AndroidImportance.DEFAULT,
+    });
+  } catch (hata) {
+    // Kanal açılamazsa Expo'nun varsayılan kanalı kullanılır.
+    console.error('Bildirim kanalı oluşturulamadı:', hata);
   }
-
-  return tarih;
-}
-
-// Ürünlerden gelecekteki hatırlatma planlarını hazırlar.
-function planlariOlustur(urunler: Urun[]): Map<string, Plan> {
-  const sonuc = new Map<string, Plan>();
-  const simdi = Date.now();
-
-  for (const urun of urunler) {
-    const sonGun = sonGunTarihi(urun.sonTarih);
-
-    if (sonGun === null) continue;
-
-    for (const kacGunOnce of HATIRLATMA_GUNLERI) {
-      const bildirimTarihi = new Date(sonGun);
-
-      // Takvim günü çıkarılır; yaz/kış saati farkına duyarlıdır.
-      bildirimTarihi.setDate(
-        bildirimTarihi.getDate() - kacGunOnce
-      );
-
-      // Geçmiş saatlere bildirim oluşturmayız.
-      if (bildirimTarihi.getTime() <= simdi) continue;
-
-      // Ürün adı, tarih veya saat değişirse anahtar da değişir.
-      const anahtar = [
-        urun.id,
-        urun.ad,
-        urun.sonTarih,
-        kacGunOnce,
-        bildirimTarihi.getTime(),
-        ...(urun.etiket ? [urun.etiket] : []),
-      ].join('|');
-
-      sonuc.set(anahtar, {
-        anahtar,
-        urunAdi: urun.ad,
-        etiket: urun.etiket,
-        kacGunOnce,
-        tarih: bildirimTarihi,
-      });
-    }
-  }
-
-  return sonuc;
 }
 
 // Sadece İsrafEtme ürün hatırlatmalarını günceller.
@@ -218,6 +145,7 @@ async function planlariEsitle(
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: plan.tarih,
+        channelId: KANAL_ID,
       },
     });
   }
@@ -371,50 +299,6 @@ export function BildirimYoneticisi({
     }
   };
 
-  // 5 saniye sonra test bildirimi gönder.
-  const testBildirimi = async () => {
-    if (!etkin || mesgul) return;
-
-    setMesgul(true);
-
-    try {
-      const izin = await Notifications.getPermissionsAsync();
-
-      if (!izin.granted) {
-        Alert.alert(
-          'Bildirim izni yok',
-          'Android ayarlarından bildirim iznini aç.'
-        );
-        return;
-      }
-
-      await kanalHazirla();
-
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: '🌿 İsrafEtme Test Bildirimi',
-          body: 'Harika! Bildirim sistemimiz çalışıyor.',
-          sound: 'default',
-          data: { israfEtmeTur: 'test' },
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-          seconds: 5,
-        },
-      });
-
-      Alert.alert(
-        'Test planlandı',
-        '5 saniye içinde bir bildirim gelmesi gerekiyor.'
-      );
-    } catch (error) {
-      console.error('Test bildirimi hatası:', error);
-      Alert.alert('Hata', 'Test bildirimi oluşturulamadı.');
-    } finally {
-      setMesgul(false);
-    }
-  };
-
   return (
     <View style={styles.card}>
       <View style={styles.ust}>
@@ -452,14 +336,6 @@ export function BildirimYoneticisi({
           onPress={etkin ? bildirimleriKapat : bildirimleriAc}
           disabled={!hazir || !yuklendi || mesgul}
           style={{ flex: 1 }}
-        />
-        <Buton
-          baslik="5 sn test"
-          tur="ikincil"
-          kucuk
-          onPress={testBildirimi}
-          disabled={!etkin || mesgul}
-          accessibilityLabel="5 saniye sonra test bildirimi gönder"
         />
       </View>
     </View>

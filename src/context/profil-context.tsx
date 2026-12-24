@@ -14,10 +14,12 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { kuyrugaEkle, kuyruguBekle } from '@/context/uygulama-context';
 import {
+  MIGRASYON_YEDEK_KEY,
   PROFIL_RENKLERI,
   PROFIL_STORAGE_KEY,
   profilleriHazirla,
   varsayilanDolap,
+  yedekDolapKimlikleri,
   yeniDolap,
   yeniProfil,
   type Dolap,
@@ -25,12 +27,25 @@ import {
   type Profil,
   type ProfilKaydi,
 } from '@/utils/profil-modeli';
+import {
+  hataEkle,
+  kalanHak,
+  kalanKilit,
+  kilitleriOku,
+  PIN_KILIDI_KEY,
+} from '@/utils/pin-kilidi';
 import { pinDogrula, pinGecerliMi, pinOzetiOlustur } from '@/utils/sifreleme';
+import { ESKI_STORAGE_KEY, STORAGE_KEY } from '@/utils/urun-veri-modeli';
 
 // Aktif dolap: belirli bir dolap ya da 'tumu' (tüm dolaplar).
 export type DolapFiltresi = 'tumu' | string;
 
-export type GirisSonucu = { basarili: true } | { basarili: false; hata: string };
+export type GirisSonucu = { basarili: true } | {
+      basarili: false;
+      hata: string;
+      // Çok fazla hatalı PIN girildiyse yeniden denenebilecek zaman (ms).
+      kilitBitis?: number;
+    };
 
 type ProfilContextDegeri = {
   aktifProfil: Profil;
@@ -56,13 +71,15 @@ type ProfilContextDegeri = {
 
   // Hesap yönetimi (yalnızca oturumu açık hesap)
   profilGuncelle: (ad: string, renk: string) => void;
-  pinDegistir: (mevcutPin: string, yeniPin: string | null) => GirisSonucu;
+  pinDegistir: (mevcutPin: string, yeniPin: string | null) => Promise<GirisSonucu>;
   hesabiSil: () => Promise<GirisSonucu>;
 
   // Dolap yönetimi
   dolapEkle: (ad: string, tur: DolapTuru) => Dolap;
   dolapGuncelle: (dolapId: string, ad: string, tur: DolapTuru) => void;
   dolapSil: (dolapId: string) => void;
+  // Yedekteki dolap kimliğinin aktif hesapta kullanılacak karşılığı.
+  yedekKimlikleri: (liste: { id: string }[]) => Map<string, string>;
   // Yedekten gelen dolapları aktif hesaba ekler (aynı id varsa atlar).
   dolaplariIceAktar: (liste: { id: string; ad: string; tur: DolapTuru }[]) => Promise<void>;
 };
@@ -100,6 +117,39 @@ class SonKayitKutusu {
   yaz(kayit: ProfilKaydi) {
     this.kayit = kayit;
   }
+}
+
+// PIN'i kalıcı deneme sınırıyla doğrular. Denemeler ortak kuyrukta sırayla işlenir.
+async function pinDene(profil: Profil, pin: string): Promise<GirisSonucu> {
+  const { pin: kayitli, id } = profil;
+  if (!kayitli) return { basarili: true };
+  let sonuc: GirisSonucu = { basarili: false, hata: 'PIN doğrulanamadı. Tekrar dene.' };
+  await kuyrugaEkle(async () => {
+    const kilitler = kilitleriOku(await Storage.getItem(PIN_KILIDI_KEY));
+    const simdi = Date.now();
+    const bekleme = kalanKilit(kilitler[id], simdi);
+    if (bekleme > 0) {
+      sonuc = { basarili: false, hata: 'Çok fazla hatalı deneme.', kilitBitis: simdi + bekleme };
+      return;
+    }
+    if (pinDogrula(pin, kayitli)) {
+      if (kilitler[id]) {
+        delete kilitler[id];
+        await Storage.setItem(PIN_KILIDI_KEY, JSON.stringify(kilitler));
+      }
+      sonuc = { basarili: true };
+      return;
+    }
+    const yeni = hataEkle(kilitler[id], simdi);
+    await Storage.setItem(PIN_KILIDI_KEY, JSON.stringify({ ...kilitler, [id]: yeni }));
+    sonuc =
+      yeni.bitis > simdi
+        ? { basarili: false, hata: 'Çok fazla hatalı deneme.', kilitBitis: yeni.bitis }
+        : { basarili: false, hata: `PIN hatalı. ${kalanHak(yeni)} hakkın kaldı.` };
+  }).catch((err) => {
+    console.error('PIN denemesi kaydedilemedi:', err);
+  });
+  return sonuc;
 }
 
 function adAyni(a: string, b: string) {
@@ -202,9 +252,8 @@ export function ProfilProvider({ children }: PropsWithChildren) {
       girisYap: async (profilId, pin, hatirla) => {
         const profil = kayit.profiller.find((p) => p.id === profilId);
         if (!profil) return { basarili: false, hata: 'Hesap bulunamadı.' };
-        if (profil.pin && !pinDogrula(pin, profil.pin)) {
-          return { basarili: false, hata: 'PIN hatalı. Tekrar dene.' };
-        }
+        const deneme = await pinDene(profil, pin);
+        if (!deneme.basarili) return deneme;
         await oturumuBaslat(profilId, hatirla);
         return { basarili: true };
       },
@@ -250,13 +299,12 @@ export function ProfilProvider({ children }: PropsWithChildren) {
         }));
       },
 
-      pinDegistir: (mevcutPin, yeniPin) => {
-        if (aktifProfil.pin && !pinDogrula(mevcutPin, aktifProfil.pin)) {
-          return { basarili: false, hata: 'Mevcut PIN hatalı.' };
-        }
+      pinDegistir: async (mevcutPin, yeniPin) => {
         if (yeniPin !== null && !pinGecerliMi(yeniPin)) {
           return { basarili: false, hata: 'Yeni PIN 4-6 haneli rakam olmalı.' };
         }
+        const deneme = await pinDene(aktifProfil, mevcutPin);
+        if (!deneme.basarili) return deneme;
         const pin = yeniPin === null ? undefined : pinOzetiOlustur(yeniPin);
         void guncelle((o) => ({
           ...o,
@@ -285,6 +333,11 @@ export function ProfilProvider({ children }: PropsWithChildren) {
         await kuyrugaEkle(async () => {
           await Storage.removeItem(silinen.veriAnahtari);
           await Storage.removeItem(silinen.alisverisAnahtari);
+          // İlk hesabın eski sürümden kalan kopyaları da silinsin.
+          if (silinen.veriAnahtari === STORAGE_KEY) {
+            await Storage.removeItem(ESKI_STORAGE_KEY);
+            await Storage.removeItem(MIGRASYON_YEDEK_KEY);
+          }
         }).catch((err) => {
           console.error('Hesap verisi silinemedi:', err);
         });
@@ -310,6 +363,8 @@ export function ProfilProvider({ children }: PropsWithChildren) {
         if (gecerliFiltre === dolapId) setDolapFiltresiState('tumu');
         void guncelle((o) => ({ ...o, dolaplar: o.dolaplar.filter((d) => d.id !== dolapId) }));
       },
+
+      yedekKimlikleri: (liste) => yedekDolapKimlikleri(liste, kayit.dolaplar, aktifProfil.id),
 
       dolaplariIceAktar: async (liste) => {
         await guncelle((o) => {

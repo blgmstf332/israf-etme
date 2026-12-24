@@ -27,9 +27,6 @@ import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 import { PROFIL_ADI_SINIRI } from '@/utils/profil-modeli';
 
-const MAKS_DENEME = 5;
-const KILIT_SURESI_SN = 30;
-
 type Mod = 'giris' | 'kayit';
 
 export default function GirisEkrani() {
@@ -48,8 +45,7 @@ export default function GirisEkrani() {
   const [yeniPin, setYeniPin] = useState('');
   const [yeniPinTekrar, setYeniPinTekrar] = useState('');
 
-  // Art arda hatalı PIN denemelerinde kısa kilit
-  const [hataliDeneme, setHataliDeneme] = useState(0);
+  // Çok fazla hatalı PIN girilince bekleme süresi (sayaç hesap kaydında kalıcıdır)
   const [kilitBitis, setKilitBitis] = useState<number | null>(null);
   const [kalanSn, setKalanSn] = useState(0);
   const zamanlayici = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -60,7 +56,6 @@ export default function GirisEkrani() {
       const kalan = Math.ceil((kilitBitis - Date.now()) / 1000);
       if (kalan <= 0) {
         setKilitBitis(null);
-        setHataliDeneme(0);
         setKalanSn(0);
         setHata(undefined);
       } else {
@@ -94,6 +89,8 @@ export default function GirisEkrani() {
   const hesapSec = (id: string) => {
     setSeciliId(id);
     setPin('');
+    setKilitBitis(null);
+    setKalanSn(0);
     setHata(undefined);
   };
 
@@ -108,16 +105,10 @@ export default function GirisEkrani() {
     try {
       const sonuc = await girisYap(secili.id, pin, hatirla);
       if (!sonuc.basarili) {
-        const deneme = hataliDeneme + 1;
-        setHataliDeneme(deneme);
         setPin('');
         salla();
-        if (deneme >= MAKS_DENEME) {
-          setKilitBitis(Date.now() + KILIT_SURESI_SN * 1000);
-          setHata(`Çok fazla hatalı deneme. ${KILIT_SURESI_SN} saniye bekle.`);
-        } else {
-          setHata(`${sonuc.hata} (${MAKS_DENEME - deneme} hakkın kaldı)`);
-        }
+        setHata(sonuc.hata);
+        if (sonuc.kilitBitis) setKilitBitis(sonuc.kilitBitis);
       }
     } finally {
       setMesgul(false);

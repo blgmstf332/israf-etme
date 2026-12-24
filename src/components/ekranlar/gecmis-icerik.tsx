@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, LinearTransition } from 'react-native-reanimated';
 
 import type { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import {
@@ -23,8 +23,39 @@ import { islemTarihiniGoster, ISRAF_NEDENLERI, miktariGoster, tarihiGoster } fro
 
 type Controller = ReturnType<typeof useIsrafetmeController>;
 
-export function GecmisIcerik({ c }: { c: Controller }) {
+type Secim = {
+  // Seçili kayıtların kimlikleri. Boş değilse seçim modu açıktır.
+  seciliIdler: string[];
+  degistir: (kayitId: string) => void;
+  birak: () => void;
+};
+
+// Seçim modunda sayfanın üstünde sabit duran çubuk.
+export function SecimCubugu({ c, secim }: { c: Controller; secim: Secim & { tumunuSec: () => void } }) {
+  const sayi = secim.seciliIdler.length;
+  return (
+    <Animated.View entering={FadeInUp.duration(180)} style={styles.secimCubugu}>
+      <IkonButon ikon="kapat" etiket="Seçimi bırak" onPress={secim.birak} />
+      <Text style={styles.secimSayisi} accessibilityLiveRegion="polite" numberOfLines={1}>
+        {sayi} seçildi
+      </Text>
+      {sayi < c.filtrelenmisGecmis.length && (
+        <Buton tur="hayalet" kucuk baslik="Tümünü seç" onPress={secim.tumunuSec} />
+      )}
+      <IkonButon
+        ikon="sil"
+        etiket={`Seçilen ${sayi} kaydı sil`}
+        zemin={renk.kirmiziZemin}
+        ikonRengi={renk.kirmiziKoyu}
+        onPress={() => c.gecmisKayitlariniSil(secim.seciliIdler, sayi === 1 ? 'Kaydı sil' : 'Seçilen kayıtları sil')}
+      />
+    </Animated.View>
+  );
+}
+
+export function GecmisIcerik({ c, secim }: { c: Controller; secim: Secim }) {
   const router = useRouter();
+  const secimModu = secim.seciliIdler.length > 0;
   const [sekme, setSekme] = useState<'islemler' | 'satinAlmalar'>('islemler');
   const {
     gecmis,
@@ -98,7 +129,10 @@ export function GecmisIcerik({ c }: { c: Controller }) {
         ).map((s) => (
           <Basilabilir
             key={s.id}
-            onPress={() => setSekme(s.id)}
+            onPress={() => {
+              secim.birak();
+              setSekme(s.id);
+            }}
             accessibilityRole="tab"
             accessibilityState={{ selected: sekme === s.id }}
             style={[styles.segmentParca, sekme === s.id && styles.segmentSecili]}>
@@ -140,7 +174,10 @@ export function GecmisIcerik({ c }: { c: Controller }) {
           </CipSirasi>
 
           {gecmis.length > 0 && (
-            <Text style={styles.sayac}>{filtrelenmisGecmis.length} işlem bulundu</Text>
+            <Text style={styles.sayac}>
+              {filtrelenmisGecmis.length} işlem bulundu
+              {filtrelenmisGecmis.length > 1 && ' · Birden fazlasını silmek için bir kayda basılı tut'}
+            </Text>
           )}
 
           {sonIslemler.length === 0 ? (
@@ -159,16 +196,25 @@ export function GecmisIcerik({ c }: { c: Controller }) {
               {sonIslemler.map((kayit, i) => {
                 const tuketildi = kayit.islem === 'tuketildi';
                 const neden = ISRAF_NEDENLERI.find((n) => n.value === kayit.israfNedeni)?.label;
+                const secili = secim.seciliIdler.includes(kayit.kayitId);
                 return (
                   <Animated.View
                     key={kayit.kayitId}
                     entering={FadeInDown.duration(360).delay(Math.min(i, 8) * 45)}
                     layout={LinearTransition}>
                     <Basilabilir
-                      onPress={() => router.push({ pathname: '/urun/[id]', params: { id: kayit.id } })}
+                      onPress={() =>
+                        secimModu
+                          ? secim.degistir(kayit.kayitId)
+                          : router.push({ pathname: '/urun/[id]', params: { id: kayit.id } })
+                      }
+                      onLongPress={() => secim.degistir(kayit.kayitId)}
                       olcek={0.985}
-                      style={styles.kayit}
-                      accessibilityLabel={`${kayit.ad}, ${tuketildi ? 'tüketildi' : 'israf edildi'}, ${miktariGoster(kayit.miktar)} ${kayit.birim}, ${islemTarihiniGoster(kayit.islemTarihi)}. Ürün hareketlerini aç`}>
+                      style={[styles.kayit, secili && styles.kayitSecili]}
+                      accessibilityRole={secimModu ? 'checkbox' : 'button'}
+                      accessibilityState={secimModu ? { checked: secili } : undefined}
+                      accessibilityHint={secimModu ? undefined : 'Birden fazla kayıt seçmek için basılı tut'}
+                      accessibilityLabel={`${kayit.ad}, ${tuketildi ? 'tüketildi' : 'israf edildi'}, ${miktariGoster(kayit.miktar)} ${kayit.birim}, ${islemTarihiniGoster(kayit.islemTarihi)}${secimModu ? '' : '. Ürün hareketlerini aç'}`}>
                       <View
                         style={[
                           styles.kayitIkon,
@@ -200,14 +246,20 @@ export function GecmisIcerik({ c }: { c: Controller }) {
                           </Text>
                         )}
                       </View>
-                      <IkonButon
-                        ikon="sil"
-                        etiket={`${kayit.ad} kaydını sil`}
-                        onPress={() => gecmisKaydiSil(kayit.kayitId)}
-                        boyut={36}
-                        zemin={renk.yuzeyIkincil}
-                        ikonRengi={renk.metinIkincil}
-                      />
+                      {secimModu ? (
+                        <View style={[styles.secimKutusu, secili && styles.secimKutusuDolu]}>
+                          {secili && <Ikon ad="onay" boyut={18} renk={renk.beyaz} />}
+                        </View>
+                      ) : (
+                        <IkonButon
+                          ikon="sil"
+                          etiket={`${kayit.ad} kaydını sil`}
+                          onPress={() => gecmisKaydiSil(kayit.kayitId)}
+                          boyut={36}
+                          zemin={renk.yuzeyIkincil}
+                          ikonRengi={renk.metinIkincil}
+                        />
+                      )}
                     </Basilabilir>
                   </Animated.View>
                 );
@@ -215,14 +267,15 @@ export function GecmisIcerik({ c }: { c: Controller }) {
             </View>
           )}
 
-          {filtrelenmisGecmis.length > 10 && (
+          {/* Seçim sürerken liste kısaltılmaz; seçili kayıtlar gizlenmesin. */}
+          {filtrelenmisGecmis.length > 10 && !(secimModu && tumGecmisiGoster) && (
             <Buton
               tur="hayalet"
               baslik={tumGecmisiGoster ? 'İlk 10 işlemi göster' : `Tümünü göster (${filtrelenmisGecmis.length})`}
               onPress={() => setTumGecmisiGoster((o) => !o)}
             />
           )}
-          {gecmis.length > 0 && (
+          {!secimModu && gecmis.length > 0 && (
             <Buton
               tur="ikincil"
               ikon="dosya"
@@ -232,7 +285,7 @@ export function GecmisIcerik({ c }: { c: Controller }) {
               }}
             />
           )}
-          {filtrelenmisGecmis.length > 0 && (
+          {!secimModu && filtrelenmisGecmis.length > 0 && (
             <Buton
               tur="tehlike"
               ikon="sil"
@@ -320,6 +373,28 @@ const styles = StyleSheet.create({
     paddingRight: bosluk.md,
     minHeight: 72,
   },
+  kayitSecili: { backgroundColor: renk.nane },
+  secimKutusu: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: renk.metinSoluk,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secimKutusuDolu: { backgroundColor: renk.orman, borderColor: renk.orman },
+  secimCubugu: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.xs,
+    paddingHorizontal: bosluk.sayfa,
+    paddingVertical: bosluk.xs,
+    backgroundColor: renk.krem,
+    borderBottomWidth: 1,
+    borderBottomColor: renk.cizgi,
+  },
+  secimSayisi: { ...yazi.baslik3, flex: 1, color: renk.metin },
   kayitIkon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   kayitBilgi: { flex: 1, gap: 2 },
   kayitUst: { flexDirection: 'row', alignItems: 'center', gap: bosluk.xs },
