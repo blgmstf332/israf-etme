@@ -2,7 +2,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { UrunGorseli } from '@/components/urun-gorseli';
-import { Basilabilir, IkonButon } from '@/tasarim/bilesenler';
+import { Basilabilir, IkonButon, TekSatir } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, tazelikRenkleri, tazelikTuru } from '@/tasarim/tema';
 import { kalanGun, miktariGoster, tarihiGoster, type Urun } from '@/utils/urun-veri-modeli';
@@ -59,7 +59,7 @@ export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSi
           <Text style={styles.ad} numberOfLines={2}>
             {urun.ad}
           </Text>
-          <Text style={styles.meta} numberOfLines={1}>
+          <Text style={styles.meta} numberOfLines={2}>
             {miktariGoster(urun.miktar)} {urun.birim} · {urun.kategori}
           </Text>
           <View style={styles.tarihSatiri}>
@@ -76,14 +76,14 @@ export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSi
           style={[styles.eylem, styles.tuketildi]}
           accessibilityLabel={`${urun.ad} tüketildi olarak işaretle`}>
           <Ikon ad="onay" boyut={18} renk={renk.metinTers} />
-          <Text style={styles.tuketildiYazi}>Tüketildi</Text>
+          <TekSatir style={styles.tuketildiYazi}>Tüketildi</TekSatir>
         </Basilabilir>
         <Basilabilir
           onPress={onIsraf}
           style={[styles.eylem, styles.israf]}
           accessibilityLabel={`${urun.ad} israf edildi olarak işaretle`}>
           <Ikon ad="geriDonusum" boyut={18} renk={renk.kirmiziKoyu} />
-          <Text style={styles.israfYazi}>İsraf</Text>
+          <TekSatir style={styles.israfYazi}>İsraf</TekSatir>
         </Basilabilir>
         <IkonButon ikon="duzenle" etiket={`${urun.ad} düzenle`} onPress={onDuzenle} zemin={renk.yuzeyIkincil} boyut={46} />
         <IkonButon
@@ -146,10 +146,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
+    paddingHorizontal: 6,
   },
   tuketildi: { backgroundColor: renk.orman },
-  tuketildiYazi: { color: renk.metinTers, fontWeight: '700', fontSize: 14 },
+  tuketildiYazi: { color: renk.metinTers, fontWeight: '700', fontSize: 13 },
   israf: { backgroundColor: renk.kirmiziZemin },
-  israfYazi: { color: renk.kirmiziKoyu, fontWeight: '700', fontSize: 14 },
+  israfYazi: { color: renk.kirmiziKoyu, fontWeight: '700', fontSize: 13 },
 });

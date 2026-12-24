@@ -122,7 +122,7 @@ export function MiktarIslemiModal({
       >
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Pencereyi kapat" />
         <Animated.View
-          entering={SlideInDown.springify().damping(20).stiffness(180)}
+          entering={SlideInDown.duration(240)}
           style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, bosluk.md) + bosluk.xs }]}
         >
           <View style={styles.tutamac} />
@@ -137,7 +137,7 @@ export function MiktarIslemiModal({
                     <Text style={styles.title} accessibilityRole="header">
                       {israfMi ? 'İsraf edildi' : 'Tüketildi'}
                     </Text>
-                    <Text style={styles.productName} numberOfLines={1}>
+                    <Text style={styles.productName} numberOfLines={2}>
                       {urun.ad} · stokta {String(urun.miktar).replace('.', ',')} {urun.birim}
                     </Text>
                   </View>
@@ -273,7 +273,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: bosluk.md,
   },
   inputHata: { borderColor: renk.kirmizi },
-  input: { flex: 1, fontSize: 28, fontWeight: '800', color: renk.metin, paddingVertical: 12, fontVariant: ['tabular-nums'] },
+  input: { flex: 1, minWidth: 0, fontSize: 28, fontWeight: '800', color: renk.metin, paddingVertical: 12, fontVariant: ['tabular-nums'] },
   unit: { fontSize: 16, fontWeight: '700', color: renk.metinIkincil },
   hizli: { flexDirection: 'row', gap: bosluk.xs, marginTop: bosluk.sm, flexWrap: 'wrap' },
   nedenAlani: { marginTop: bosluk.xs },

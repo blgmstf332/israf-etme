@@ -11,18 +11,18 @@ import {
   type PressableProps,
   type StyleProp,
   type TextInputProps,
+  type TextProps,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import Animated, {
+  FadeIn,
   FadeInDown,
   FadeOutUp,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withSpring,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
@@ -32,14 +32,14 @@ import { bosluk, golge, kose, MIN_DOKUNMA, renk, yazi } from './tema';
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 // ---------------------------------------------------------------------------
-// Basılabilir: basıldığında hafifçe küçülen ve soluklaşan dokunma alanı.
+// Basılabilir: basıldığında çok az küçülüp soluklaşan, yaylanmayan dokunma alanı.
 // ---------------------------------------------------------------------------
 type BasilabilirProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
   olcek?: number;
 };
 
-export function Basilabilir({ style, olcek = 0.97, onPressIn, onPressOut, children, ...props }: BasilabilirProps) {
+export function Basilabilir({ style, olcek = 0.985, onPressIn, onPressOut, children, ...props }: BasilabilirProps) {
   const basili = useSharedValue(0);
   const animasyon = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - (1 - olcek) * basili.value }],
@@ -55,13 +55,20 @@ export function Basilabilir({ style, olcek = 0.97, onPressIn, onPressOut, childr
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        basili.value = withSpring(0, { damping: 15, stiffness: 260 });
+        basili.value = withTiming(0, { duration: 160 });
         onPressOut?.(e);
       }}
       style={[style, animasyon, props.disabled && styles.pasif]}>
       {children}
     </AnimatedPressable>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Tek satırlık yazı: kutuya sığmazsa kesilmek yerine biraz küçülür.
+// ---------------------------------------------------------------------------
+export function TekSatir({ style, ...props }: TextProps) {
+  return <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} {...props} style={[styles.tekSatir, style]} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -122,9 +129,7 @@ export function Buton({
       ) : (
         ikon && <Ikon ad={ikon} boyut={kucuk ? 18 : 20} renk={r.metin} />
       )}
-      <Text style={[styles.butonYazi, kucuk && styles.butonYaziKucuk, { color: r.metin }]} numberOfLines={1}>
-        {baslik}
-      </Text>
+      <TekSatir style={[styles.butonYazi, kucuk && styles.butonYaziKucuk, { color: r.metin }]}>{baslik}</TekSatir>
     </Basilabilir>
   );
 }
@@ -157,7 +162,7 @@ export function IkonButon({
       accessibilityLabel={etiket}
       disabled={disabled}
       hitSlop={boyut < MIN_DOKUNMA ? (MIN_DOKUNMA - boyut) / 2 : undefined}
-      olcek={0.9}
+      olcek={0.96}
       style={[
         { width: boyut, height: boyut, borderRadius: boyut / 2, backgroundColor: zemin },
         styles.ortala,
@@ -190,13 +195,13 @@ export function Cip({
       accessibilityRole="radio"
       accessibilityState={{ selected: secili, checked: secili }}
       accessibilityLabel={etiket}
-      olcek={0.94}
+      olcek={0.98}
       style={[
         styles.cip,
         secili ? { backgroundColor: vurguRengi, borderColor: vurguRengi } : null,
       ]}>
       {ikon && <Ikon ad={ikon} boyut={16} renk={secili ? renk.metinTers : renk.metinIkincil} />}
-      <Text style={[styles.cipYazi, secili && styles.cipYaziSecili]}>{etiket}</Text>
+      <Text style={[styles.cipYazi, secili && styles.cipYaziSecili]} numberOfLines={1}>{etiket}</Text>
     </Basilabilir>
   );
 }
@@ -299,7 +304,7 @@ export function BolumBasligi({
       </Text>
       {eylem && (
         <Basilabilir onPress={eylem.onPress} hitSlop={10} accessibilityLabel={eylem.etiket}>
-          <Text style={styles.bolumEylem}>{eylem.etiket}</Text>
+          <Text style={styles.bolumEylem} numberOfLines={1}>{eylem.etiket}</Text>
         </Basilabilir>
       )}
     </View>
@@ -320,7 +325,7 @@ export function Giris({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <Animated.View entering={FadeInDown.duration(420).delay(Math.min(sira, 8) * 60)} style={style}>
+    <Animated.View entering={FadeIn.duration(260).delay(Math.min(sira, 6) * 30)} style={style}>
       {children}
     </Animated.View>
   );
@@ -453,7 +458,7 @@ export function BosDurum({
   const zemin = ton === 'amber' ? renk.amberZemin : ton === 'kirmizi' ? renk.kirmiziZemin : renk.nane;
   const vurgu = ton === 'amber' ? renk.amberKoyu : ton === 'kirmizi' ? renk.kirmiziKoyu : renk.orman;
   return (
-    <Animated.View entering={FadeInDown.duration(420)} style={styles.bos}>
+    <Animated.View entering={FadeIn.duration(240)} style={styles.bos}>
       <View style={[styles.bosHalkaDis, { borderColor: zemin }]}>
         <View style={[styles.bosHalka, { backgroundColor: zemin }]}>
           <Ikon ad={ikon} boyut={34} renk={vurgu} />
@@ -532,7 +537,7 @@ export function BasariBalonu({ mesaj }: { mesaj: string | null }) {
   if (!mesaj) return null;
   return (
     <Animated.View
-      entering={ZoomIn.springify().damping(14)}
+      entering={FadeIn.duration(200)}
       exiting={FadeOutUp.duration(250)}
       style={styles.balon}
       accessibilityLiveRegion="polite"
@@ -582,6 +587,7 @@ export function Ayirici({ style }: { style?: StyleProp<ViewStyle> }) {
 
 const styles = StyleSheet.create({
   esnek: { flex: 1 },
+  tekSatir: { flexShrink: 1 },
   ortala: { alignItems: 'center', justifyContent: 'center' },
   pasif: { opacity: 0.45 },
 
@@ -627,7 +633,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: bosluk.xs,
   },
-  bolumBaslikYazi: { ...yazi.baslik3, color: renk.metin },
+  bolumBaslikYazi: { ...yazi.baslik3, color: renk.metin, flexShrink: 1 },
   bolumSayi: { color: renk.metinSoluk, fontWeight: '600' },
   bolumEylem: { fontSize: 14, fontWeight: '700', color: renk.tazeKoyu, paddingVertical: 6 },
 
@@ -673,6 +679,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignSelf: 'center',
     bottom: 28,
+    maxWidth: '90%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -691,7 +698,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  balonYazi: { color: renk.metinTers, fontWeight: '700', fontSize: 14 },
+  balonYazi: { color: renk.metinTers, fontWeight: '700', fontSize: 14, flexShrink: 1 },
 
   bilgiSatiri: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm, minHeight: 40 },
   bilgiIkon: {

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { DolapGecisi } from '@/components/dolap-gecisi';
 import { UrunKarti } from '@/components/urun-karti';
@@ -135,9 +135,9 @@ export function StokIcerik({ c }: { c: Controller }) {
           gorunenUrunler.map((urun, i) => (
             <Animated.View
               key={urun.id}
-              entering={FadeInDown.duration(380).delay(Math.min(i, 8) * 50)}
-              exiting={FadeOutLeft.duration(260)}
-              layout={LinearTransition.springify().damping(18)}>
+              entering={FadeIn.duration(220).delay(Math.min(i, 6) * 25)}
+              exiting={FadeOut.duration(260)}
+              layout={LinearTransition.duration(200)}>
               <UrunKarti
                 urun={urun}
                 onDetay={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}

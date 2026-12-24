@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeInUp, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInUp, LinearTransition } from 'react-native-reanimated';
 
 import type { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import {
@@ -200,8 +200,8 @@ export function GecmisIcerik({ c, secim }: { c: Controller; secim: Secim }) {
                 return (
                   <Animated.View
                     key={kayit.kayitId}
-                    entering={FadeInDown.duration(360).delay(Math.min(i, 8) * 45)}
-                    layout={LinearTransition}>
+                    entering={FadeIn.duration(220).delay(Math.min(i, 6) * 25)}
+                    layout={LinearTransition.duration(200)}>
                     <Basilabilir
                       onPress={() =>
                         secimModu
@@ -228,12 +228,12 @@ export function GecmisIcerik({ c, secim }: { c: Controller; secim: Secim }) {
                       </View>
                       <View style={styles.kayitBilgi}>
                         <View style={styles.kayitUst}>
-                          <Text style={styles.kayitAd} numberOfLines={1}>
+                          <Text style={styles.kayitAd} numberOfLines={2}>
                             {kayit.ad}
                           </Text>
                           <Text style={styles.kayitTarih}>{islemTarihiniGoster(kayit.islemTarihi)}</Text>
                         </View>
-                        <Text style={styles.kayitMeta} numberOfLines={1}>
+                        <Text style={styles.kayitMeta} numberOfLines={2}>
                           <Text style={{ color: tuketildi ? renk.tazeKoyu : renk.kirmiziKoyu, fontWeight: '700' }}>
                             {tuketildi ? 'Tüketildi' : 'İsraf'}
                           </Text>
@@ -311,14 +311,14 @@ export function GecmisIcerik({ c, secim }: { c: Controller; secim: Secim }) {
                 .sort((a, b) => b.satinAlmaTarihi.localeCompare(a.satinAlmaTarihi))
                 .slice(0, 10)
                 .map((kayit, i) => (
-                  <Animated.View key={kayit.id} entering={FadeInDown.duration(360).delay(Math.min(i, 8) * 45)}>
+                  <Animated.View key={kayit.id} entering={FadeIn.duration(220).delay(Math.min(i, 6) * 25)}>
                     <View style={styles.kayit}>
                       <View style={[styles.kayitIkon, { backgroundColor: renk.yuzeyIkincil }]}>
                         <Ikon ad="fis" boyut={20} renk={renk.orman} />
                       </View>
                       <View style={styles.kayitBilgi}>
                         <View style={styles.kayitUst}>
-                          <Text style={styles.kayitAd} numberOfLines={1}>
+                          <Text style={styles.kayitAd} numberOfLines={2}>
                             {kayit.ad}
                           </Text>
                           <Text style={styles.fiyat}>

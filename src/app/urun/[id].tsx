@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MiktarIslemiModal } from '@/components/miktar-islemi-modal';
@@ -181,7 +181,7 @@ export default function UrunDetaySayfasi() {
             return (
               <Animated.View
                 key={h.kayitId}
-                entering={FadeInDown.duration(340).delay(200 + Math.min(i, 8) * 50)}
+                entering={FadeIn.duration(220).delay(Math.min(i, 6) * 25)}
                 style={styles.hareket}>
                 <View style={styles.cizgiKolon}>
                   <View style={[styles.nokta, { backgroundColor: tuketildi ? renk.taze : renk.kirmizi }]} />

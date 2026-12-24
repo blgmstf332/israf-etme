@@ -32,7 +32,8 @@ export default function TabLayout() {
       <NativeTabs.Trigger name="stok">
         <NativeTabs.Trigger.Icon sf="shippingbox.fill" md="inventory_2" />
         <NativeTabs.Trigger.Label>Stok</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={acil === 0}>{String(acil)}</NativeTabs.Trigger.Badge>
+        {/* İçerik verilirse `hidden` yok sayılıyor; 0 iken içerik verilmez. */}
+        <NativeTabs.Trigger.Badge hidden={acil === 0}>{acil > 0 ? String(acil) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="gecmis">
         <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />

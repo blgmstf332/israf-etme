@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useUygulama } from '@/context/uygulama-context';
 import { BolumBasligi, BosDurum, Ekran, Giris, IlerlemeCubugu, ParcaliCubuk, SayfaBasligi, Sayac } from '@/tasarim/bilesenler';
@@ -143,7 +143,7 @@ export default function IstatistikSayfasi() {
               {Array.from({ length: 20 }).map((_, i) => {
                 const israf = i >= 20 - israfYaprak;
                 return (
-                  <Animated.View key={i} entering={ZoomIn.delay(150 + i * 25).duration(260)}>
+                  <Animated.View key={i} entering={FadeIn.delay(Math.min(i, 12) * 15).duration(220)}>
                     <Ikon ad="yaprak" boyut={22} renk={israf ? renk.kirmizi : renk.taze} />
                   </Animated.View>
                 );

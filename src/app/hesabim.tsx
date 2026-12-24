@@ -2,7 +2,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { DolapFormu } from '@/components/dolap-formu';
 import { ProfilRozeti } from '@/components/profil-rozeti';
@@ -122,7 +122,7 @@ export default function HesabimEkrani() {
       />
 
       {/* Profil kartı */}
-      <Animated.View entering={FadeInDown.duration(380)} style={styles.kart}>
+      <Animated.View entering={FadeIn.duration(240)} style={styles.kart}>
         <View style={styles.profilUst}>
           <ProfilRozeti profil={{ ad: ad || aktifProfil.ad, renk: renkSecimi }} boyut={56} />
           <View style={styles.esnek}>
@@ -166,7 +166,7 @@ export default function HesabimEkrani() {
 
       {/* PIN */}
       <BolumBasligi baslik="Giriş PIN'i" />
-      <Animated.View layout={LinearTransition} style={styles.kart}>
+      <Animated.View layout={LinearTransition.duration(200)} style={styles.kart}>
         {!pinFormu ? (
           <View style={styles.satir}>
             <View style={styles.satirIkon}>
@@ -227,7 +227,7 @@ export default function HesabimEkrani() {
         sayi={dolaplar.length}
         eylem={!dolapFormu ? { etiket: 'Yeni dolap', onPress: () => setDolapFormu(true) } : undefined}
       />
-      <Animated.View layout={LinearTransition} style={styles.kart}>
+      <Animated.View layout={LinearTransition.duration(200)} style={styles.kart}>
         {dolaplar.map((d) =>
           duzenlenenDolap?.id === d.id ? (
             <View key={d.id} style={styles.form}>
@@ -239,7 +239,7 @@ export default function HesabimEkrani() {
                 <Ikon ad={dolapIkonAdi(d.tur)} boyut={20} renk={renk.orman} />
               </View>
               <View style={styles.esnek}>
-                <Text style={styles.satirBaslik} numberOfLines={1}>{d.ad}</Text>
+                <Text style={styles.satirBaslik} numberOfLines={2}>{d.ad}</Text>
                 <Text style={styles.alt}>
                   {ozetMetni(ozetler.get(d.id))}
                   {d.id === varsayilanDolapId ? ' · Varsayılan' : ''}

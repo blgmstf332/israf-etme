@@ -3,7 +3,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BarkodOkuyucu } from '@/components/barkod-okuyucu';
@@ -244,7 +244,7 @@ export default function UrunEkleEkrani() {
                     accessibilityRole="radio"
                     accessibilityState={{ selected: secili }}
                     accessibilityLabel={k}
-                    olcek={0.95}
+                    olcek={0.98}
                     style={[styles.kategoriKutu, secili && styles.kategoriSecili]}>
                     <Ikon ad={KATEGORI_IKONLARI[k]} boyut={24} renk={secili ? renk.metinTers : renk.orman} />
                     <Text style={[styles.kategoriYazi, secili && styles.kategoriYaziSecili]} numberOfLines={2}>
@@ -370,7 +370,7 @@ export default function UrunEkleEkrani() {
 
       {basarili && (
         <Animated.View entering={FadeIn.duration(180)} style={styles.basariOrtu} pointerEvents="none">
-          <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.basariDaire}>
+          <Animated.View entering={FadeIn.duration(220)} style={styles.basariDaire}>
             <Ikon ad="onay" boyut={48} renk={renk.metinTers} />
           </Animated.View>
           <Animated.Text entering={FadeInDown.delay(150)} style={styles.basariYazi} accessibilityLiveRegion="assertive">

@@ -66,7 +66,8 @@ export const yazi = {
   govde: { fontSize: 15, lineHeight: 22, fontWeight: '400' },
   govdeKalin: { fontSize: 15, lineHeight: 22, fontWeight: '600' },
   kucuk: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
-  etiket: { fontSize: 12, lineHeight: 16, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
+  // Harf aralığı açılmaz: bazı Android 15 telefonlarda son harfin düşmesine yol açıyor.
+  etiket: { fontSize: 12, lineHeight: 16, fontWeight: '700', textTransform: 'uppercase' },
   sayi: { fontSize: 28, lineHeight: 32, fontWeight: '800', letterSpacing: -1, ...rakam },
 } satisfies Record<string, TextStyle>;
 

@@ -203,7 +203,7 @@ export default function GirisEkrani() {
                         <View style={[styles.halka, aktif && { borderColor: p.renk }]}>
                           <ProfilRozeti profil={p} boyut={60} />
                         </View>
-                        <Text style={[styles.hesapAd, aktif && styles.hesapAdAktif]} numberOfLines={1}>
+                        <Text style={[styles.hesapAd, aktif && styles.hesapAdAktif]} numberOfLines={2}>
                           {p.ad}
                         </Text>
                         {p.pin && <Ikon ad="kilit" boyut={12} renk={renk.metinSoluk} />}
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   yeniHalka: { borderColor: renk.naneKoyu, borderStyle: 'dashed', backgroundColor: renk.nane },
-  hesapAd: { ...yazi.kucuk, color: renk.metinIkincil, maxWidth: 76 },
+  hesapAd: { textAlign: 'center', ...yazi.kucuk, color: renk.metinIkincil, maxWidth: 76 },
   hesapAdAktif: { color: renk.metin, fontWeight: '800' },
   bilgiKutusu: {
     flexDirection: 'row',

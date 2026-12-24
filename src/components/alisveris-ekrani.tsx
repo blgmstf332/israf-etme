@@ -9,7 +9,7 @@ import {
     Text,
     View,
 } from 'react-native';
-import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { UrunGorseli } from '@/components/urun-gorseli';
@@ -303,7 +303,7 @@ export function AlisverisEkrani({
           showsVerticalScrollIndicator={false}
         >
           {/* Özet */}
-          <Animated.View entering={FadeInDown.duration(420)} style={styles.hero}>
+          <Animated.View entering={FadeIn.duration(240)} style={styles.hero}>
             <View style={{ flex: 1 }}>
               <Text style={styles.heroEtiket}>ALINACAK</Text>
               <Sayac deger={liste.length} style={styles.heroSayi} />
@@ -317,7 +317,7 @@ export function AlisverisEkrani({
           </Animated.View>
 
           {/* Ekleme kartı */}
-          <Animated.View entering={FadeInDown.duration(420).delay(80)} style={styles.formKart}>
+          <Animated.View entering={FadeIn.duration(240).delay(30)} style={styles.formKart}>
             <Text style={styles.formBaslik}>Listeye ekle</Text>
             <GirdiAlani
               placeholder="Ürün adı, örn: Süt"
@@ -402,9 +402,9 @@ export function AlisverisEkrani({
               return (
                 <Animated.View
                   key={urun.id}
-                  entering={FadeInDown.duration(360).delay(Math.min(i, 8) * 45)}
-                  exiting={FadeOutLeft.duration(250)}
-                  layout={LinearTransition.springify().damping(18)}
+                  entering={FadeIn.duration(220).delay(Math.min(i, 6) * 25)}
+                  exiting={FadeOut.duration(250)}
+                  layout={LinearTransition.duration(200)}
                   style={styles.productCard}
                 >
                   <View style={styles.productHeader}>

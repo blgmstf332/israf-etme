@@ -2,7 +2,7 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BildirimYoneticisi } from '@/components/bildirim-yoneticisi';
 import { DolapGecisi } from '@/components/dolap-gecisi';
@@ -18,6 +18,7 @@ import {
   IkonButon,
   ParcaliCubuk,
   Sayac,
+  TekSatir,
 } from '@/tasarim/bilesenler';
 import { Ikon, type IkonAdi } from '@/tasarim/ikon';
 import {
@@ -113,10 +114,10 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
       <Giris sira={0} style={styles.ust}>
         <View style={styles.esnek}>
           <Text style={styles.tarih}>{tarihMetni}</Text>
-          <Text style={styles.selam} accessibilityRole="header" numberOfLines={1}>
+          <TekSatir style={styles.selam} accessibilityRole="header">
             {selamlama(simdi.getHours())}
             {kisiAdi ? `, ${kisiAdi}` : ''}
-          </Text>
+          </TekSatir>
           {!kisiAdi && (
             <Basilabilir
               onPress={() => router.push('/hesabim')}
@@ -144,7 +145,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           <View style={styles.heroUst}>
             <View style={styles.heroEtiket}>
               <Ikon ad="yaprak" boyut={14} renk={renk.taze} />
-              <Text style={styles.heroEtiketYazi}>DOLAP TAZELİĞİ</Text>
+              <TekSatir style={styles.heroEtiketYazi}>DOLAP TAZELİĞİ</TekSatir>
             </View>
           </View>
 
@@ -200,7 +201,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           <View style={styles.anaEylemIkon}>
             <Ikon ad="ekle" boyut={26} renk={renk.taze} />
           </View>
-          <Text style={styles.anaEylemYazi}>Ürün{'\n'}ekle</Text>
+          <TekSatir style={styles.anaEylemYazi}>Ürün ekle</TekSatir>
         </Basilabilir>
         <View style={styles.ikincilEylemler}>
           <KucukEylem
@@ -242,7 +243,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           {ozet.acilListe.map(({ urun, gun }, i) => {
             const r = tazelikRenkleri[tazelikTuru(gun)];
             return (
-              <Animated.View key={urun.id} entering={FadeInRight.duration(420).delay(180 + Math.min(i, 6) * 70)}>
+              <Animated.View key={urun.id} entering={FadeIn.duration(240).delay(Math.min(i, 6) * 30)}>
                 <Basilabilir
                   onPress={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}
                   style={styles.acilKart}
@@ -255,10 +256,10 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
                     </Text>
                   </View>
                   <View style={styles.acilAlt}>
-                    <Text style={styles.acilAd} numberOfLines={1}>
+                    <Text style={styles.acilAd} numberOfLines={2}>
                       {urun.ad}
                     </Text>
-                    <Text style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</Text>
+                    <TekSatir style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</TekSatir>
                     <Text style={styles.acilTarih}>{tarihiGoster(urun.sonTarih)}</Text>
                   </View>
                 </Basilabilir>
@@ -345,7 +346,7 @@ function Lejant({ renk: r, sayi, etiket }: { renk: string; sayi: number; etiket:
     <View style={styles.lejantOge} accessible accessibilityLabel={`${etiket}: ${sayi}`}>
       <View style={[styles.lejantNokta, { backgroundColor: r }]} />
       <Text style={styles.lejantSayi}>{sayi}</Text>
-      <Text style={styles.lejantYazi}>{etiket}</Text>
+      <TekSatir style={styles.lejantYazi}>{etiket}</TekSatir>
     </View>
   );
 }
@@ -356,7 +357,7 @@ function KucukEylem({ ikon, etiket, onPress }: { ikon: IkonAdi; etiket: string; 
       <View style={styles.kucukEylemIkon}>
         <Ikon ad={ikon} boyut={20} renk={renk.orman} />
       </View>
-      <Text style={styles.kucukEylemYazi}>{etiket}</Text>
+      <TekSatir style={styles.kucukEylemYazi}>{etiket}</TekSatir>
       <Ikon ad="ileri" boyut={18} renk={renk.metinSoluk} />
     </Basilabilir>
   );
@@ -377,7 +378,7 @@ function AySayisi({
     <View style={styles.aySayi}>
       <View style={styles.aySayiUst}>
         <Ikon ad={ikon} boyut={16} renk={r} />
-        <Text style={styles.aySayiEtiket}>{etiket}</Text>
+        <TekSatir style={styles.aySayiEtiket}>{etiket}</TekSatir>
       </View>
       <Sayac deger={deger} style={[styles.aySayiDeger, { color: r }]} />
     </View>
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
   ust: { flexDirection: 'row', alignItems: 'center', gap: bosluk.xs, marginTop: bosluk.xs },
   dolapHap: { marginTop: bosluk.xs },
   tarih: { ...yazi.kucuk, color: renk.metinIkincil, textTransform: 'capitalize' },
-  selam: { ...yazi.baslik1, color: renk.metin },
+  selam: { ...yazi.baslik1, fontSize: 22, lineHeight: 30, letterSpacing: -0.5, color: renk.metin },
   adEkle: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start' },
   adEkleYazi: { ...yazi.kucuk, fontWeight: '700', color: renk.orman, flexShrink: 1 },
 
@@ -464,16 +465,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  anaEylemYazi: { ...yazi.baslik2, color: renk.orman },
+  anaEylemYazi: { ...yazi.baslik2, fontSize: 19, color: renk.orman },
   ikincilEylemler: { flex: 1, gap: bosluk.sm },
   kucukEylem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: bosluk.sm,
+    gap: bosluk.xs,
     backgroundColor: renk.beyaz,
     borderRadius: kose.lg,
-    paddingHorizontal: bosluk.md,
+    paddingHorizontal: bosluk.sm,
     minHeight: 60,
     ...golge.yumusak,
   },

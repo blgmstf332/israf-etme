@@ -1,4 +1,5 @@
 
+import { isRunningInExpoGo } from 'expo';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
@@ -63,23 +64,28 @@ Notifications.setNotificationHandler({
 });
 
 // Android 13+ bildirim izni penceresini ancak bir kanal varsa gösterir.
-async function kanalHazirla() {
-  if (Platform.OS !== 'android') return;
+// Kullanılacak kanalı döndürür; undefined ise Expo'nun varsayılan kanalı kullanılır.
+// Expo Go (SDK 58) kanal sağlayıcısını içermediği için orada kanal kurulamaz;
+// bu yalnızca denemeyi etkiler, APK kendi kanalını kurar.
+async function kanalHazirla(): Promise<string | undefined> {
+  if (Platform.OS !== 'android' || isRunningInExpoGo()) return undefined;
   try {
     await Notifications.setNotificationChannelAsync(KANAL_ID, {
       name: 'Son tüketim hatırlatmaları',
       importance: AndroidImportance.DEFAULT,
     });
+    return KANAL_ID;
   } catch (hata) {
-    // Kanal açılamazsa Expo'nun varsayılan kanalı kullanılır.
     console.error('Bildirim kanalı oluşturulamadı:', hata);
+    return undefined;
   }
 }
 
 // Sadece İsrafEtme ürün hatırlatmalarını günceller.
 async function planlariEsitle(
   urunler: Urun[],
-  etkin: boolean
+  etkin: boolean,
+  kanalId?: string
 ): Promise<number> {
   const hedefler = etkin
     ? planlariOlustur(urunler)
@@ -145,7 +151,7 @@ async function planlariEsitle(
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: plan.tarih,
-        channelId: KANAL_ID,
+        channelId: kanalId,
       },
     });
   }
@@ -208,7 +214,7 @@ export function BildirimYoneticisi({
     islemSirasi.current = islemSirasi.current
       .catch(() => {})
       .then(async () => {
-        await kanalHazirla();
+        const kanalId = await kanalHazirla();
 
         if (etkin) {
           const izin = await Notifications.getPermissionsAsync();
@@ -228,7 +234,7 @@ export function BildirimYoneticisi({
           profilEtiketi,
           JSON.parse(kaynakImzasi) as BildirimKaynagi[]
         );
-        const sayi = await planlariEsitle(tumUrunler, etkin);
+        const sayi = await planlariEsitle(tumUrunler, etkin, kanalId);
 
         setPlanSayisi(sayi);
         setHata('');
