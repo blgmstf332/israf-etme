@@ -19,7 +19,7 @@ import {
 } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
-import { PROFIL_ADI_SINIRI, PROFIL_RENKLERI, dolapIkonAdi, type Dolap } from '@/utils/profil-modeli';
+import { PROFIL_ADI_SINIRI, PROFIL_RENKLERI, dolapIkonAdi, selamlamaAdi, type Dolap } from '@/utils/profil-modeli';
 
 export default function HesabimEkrani() {
   const router = useRouter();
@@ -127,13 +127,20 @@ export default function HesabimEkrani() {
           </View>
         </View>
         <GirdiAlani
-          etiket="Görünen ad"
+          etiket="Adın"
           ikon="kisi"
+          placeholder="Örn: Mustafa"
+          autoCapitalize="words"
           value={ad}
           onChangeText={setAd}
           maxLength={PROFIL_ADI_SINIRI}
           hata={adKullanilmis ? 'Bu adla başka bir hesap var.' : undefined}
         />
+        <Text style={styles.alt}>
+          {selamlamaAdi(ad, dolaplar)
+            ? 'Uygulama sana bu adla seslenir. Dolap adlarını aşağıdan değiştirebilirsin.'
+            : 'Buraya dolabın değil, kendi adını yaz. Adını değiştirince kayıtların silinmez.'}
+        </Text>
         <View style={styles.renkler} accessibilityRole="radiogroup" accessibilityLabel="Hesap rengi">
           {PROFIL_RENKLERI.map((r) => (
             <Basilabilir

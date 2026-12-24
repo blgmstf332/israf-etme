@@ -72,6 +72,18 @@ export function dolapIkonAdi(tur: DolapTuru): 'buzdolabi' | 'dondurucu' | 'kiler
   return tur === 'diger' ? 'kutu' : tur;
 }
 
+// Selamlamada kullanılacak ilk ad. Hesap adı kişiye değil bir dolaba aitse
+// ("Derin Dondurucu") ya da varsayılan "Ben" ise null döner; kayıt değişmez.
+export function selamlamaAdi(hesapAdi: string, dolaplar: Pick<Dolap, 'ad'>[]): string | null {
+  const sade = (metin: string) => metin.trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR');
+  const ad = sade(hesapAdi);
+  if (!ad || ad === 'ben' || dolaplar.some((d) => sade(d.ad) === ad)) return null;
+  const dolapKelimesi = ad
+    .split(' ')
+    .some((k, i) => /^(buzdolab|dolap|dolab|dondurucu)/.test(k) || (i === 0 && k === 'kiler'));
+  return dolapKelimesi ? null : hesapAdi.trim().split(/\s+/)[0];
+}
+
 // Yeni profillerin kendi anahtarları olur.
 export function profilAnahtarlari(profilId: string) {
   return {

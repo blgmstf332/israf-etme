@@ -11,7 +11,7 @@ import { ozetMetni, useDolapOzetleri } from '@/hooks/use-dolap-ozetleri';
 import { Basilabilir, IkonButon } from '@/tasarim/bilesenler';
 import { Ikon, type IkonAdi } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
-import { dolapIkonAdi } from '@/utils/profil-modeli';
+import { dolapIkonAdi, selamlamaAdi } from '@/utils/profil-modeli';
 
 type Oge =
   | { tip: 'dolap'; id: string; ad: string; ikon: IkonAdi; alt: string; acil: number }
@@ -38,7 +38,7 @@ export default function DolaplarimEkrani() {
     { tip: 'ekle', id: 'ekle' },
   ];
 
-  const ad = aktifProfil.ad.split(' ')[0];
+  const ad = selamlamaAdi(aktifProfil.ad, dolaplar);
 
   return (
     <SafeAreaView style={styles.ekran} edges={['top', 'left', 'right', 'bottom']}>
@@ -54,7 +54,7 @@ export default function DolaplarimEkrani() {
             <Animated.View entering={FadeInDown.duration(400)} style={styles.ust}>
               <ProfilRozeti profil={aktifProfil} boyut={48} />
               <View style={styles.esnek}>
-                <Text style={styles.selam}>Merhaba, {ad}</Text>
+                <Text style={styles.selam}>{ad ? `Merhaba, ${ad}` : 'Merhaba'}</Text>
                 <Text style={styles.baslik} accessibilityRole="header">
                   Hangi dolaba bakalım?
                 </Text>

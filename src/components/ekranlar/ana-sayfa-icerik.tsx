@@ -1,6 +1,6 @@
 // Ana sayfa (pano). Tüm sayılar kullanıcının gerçek stok ve geçmiş kayıtlarından hesaplanır.
-import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
@@ -30,7 +30,8 @@ import {
   tazelikTuru,
   yazi,
 } from '@/tasarim/tema';
-import { israfKocuHesapla, KOC_ESIKLERI } from '@/utils/israf-kocu';
+import { israfKocuHesapla, kocKartMesajlari, KOC_ESIKLERI } from '@/utils/israf-kocu';
+import { selamlamaAdi } from '@/utils/profil-modeli';
 import { kalanGun, tarihiGoster } from '@/utils/urun-veri-modeli';
 
 type Controller = ReturnType<typeof useIsrafetmeController>;
@@ -45,7 +46,7 @@ function selamlama(saat: number): string {
 export function AnaSayfaIcerik({ c }: { c: Controller }) {
   const router = useRouter();
   const { urunler, gecmis, satinAlmalar, yuklendi } = c;
-  const { aktifProfil, profiller } = useProfil();
+  const { aktifProfil, profiller, dolaplar } = useProfil();
   const { veriler } = useUygulama();
   // Bildirimler seçili dolaptan bağımsız olarak hesabın bütün ürünlerini kapsar.
   const cokluHesap = profiller.length > 1;
@@ -94,14 +95,17 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
   const tarihMetni = simdi.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
   const ayAdi = simdi.toLocaleDateString('tr-TR', { month: 'long' });
 
-  const kocMetni =
-    koc.acilmayaKalan > 0
-      ? `Kişisel öneriler için ${koc.acilmayaKalan} tüketim veya israf kaydı daha gerekiyor.`
-      : koc.urunUyarilari[0]
-        ? `${koc.urunUyarilari[0].ad}: ${koc.urunUyarilari[0].oneri}`
-        : koc.enSikNeden
-          ? `En sık israf nedenin: ${koc.enSikNeden.etiket.toLocaleLowerCase('tr-TR')}.`
-          : 'Kayıtlarında tekrarlayan bir israf örüntüsü görünmüyor.';
+  const kisiAdi = selamlamaAdi(aktifProfil.ad, dolaplar);
+
+  // Koç kartı ana sayfaya her dönüşte sıradaki mesajı gösterir.
+  const [kocSirasi, setKocSirasi] = useState(() => new Date().getDate());
+  useFocusEffect(
+    useCallback(() => {
+      return () => setKocSirasi((s) => s + 1);
+    }, [])
+  );
+  const kocMesajlari = useMemo(() => kocKartMesajlari(koc), [koc]);
+  const kocMetni = kocMesajlari[kocSirasi % kocMesajlari.length];
 
   return (
     <>
@@ -110,8 +114,18 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
         <View style={styles.esnek}>
           <Text style={styles.tarih}>{tarihMetni}</Text>
           <Text style={styles.selam} accessibilityRole="header" numberOfLines={1}>
-            {selamlama(simdi.getHours())}, {aktifProfil.ad.split(' ')[0]}
+            {selamlama(simdi.getHours())}
+            {kisiAdi ? `, ${kisiAdi}` : ''}
           </Text>
+          {!kisiAdi && (
+            <Basilabilir
+              onPress={() => router.push('/hesabim')}
+              style={styles.adEkle}
+              accessibilityLabel="Adını ekle. Hesabım ekranını açar">
+              <Text style={styles.adEkleYazi}>Sana adınla seslenelim: adını yaz</Text>
+              <Ikon ad="ileri" boyut={16} renk={renk.orman} />
+            </Basilabilir>
+          )}
           <View style={styles.dolapHap}>
             <DolapGecisi />
           </View>
@@ -376,6 +390,8 @@ const styles = StyleSheet.create({
   dolapHap: { marginTop: bosluk.xs },
   tarih: { ...yazi.kucuk, color: renk.metinIkincil, textTransform: 'capitalize' },
   selam: { ...yazi.baslik1, color: renk.metin },
+  adEkle: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start' },
+  adEkleYazi: { ...yazi.kucuk, fontWeight: '700', color: renk.orman, flexShrink: 1 },
 
   hero: {
     backgroundColor: renk.orman,

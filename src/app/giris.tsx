@@ -273,7 +273,8 @@ export default function GirisEkrani() {
               <Animated.View key="kayit" entering={FadeIn.duration(250)} style={styles.form}>
                 <Text style={styles.baslik}>Yeni hesap</Text>
                 <Text style={styles.aciklama}>
-                  Evdeki herkes kendi hesabıyla kendi dolaplarını yönetebilir.
+                  Evdeki herkes kendi hesabıyla kendi dolaplarını yönetebilir. Buraya kendi adını yaz; dolaplarını
+                  sonra adlandırırsın.
                 </Text>
                 <GirdiAlani
                   etiket="Adın"

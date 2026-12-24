@@ -33,6 +33,8 @@ export const KOC_ESIKLERI = {
   onceTuketGun: 3,
   /** Geç kalma örüntüsü için gereken israf kaydı */
   minGecKalmaKaydi: 3,
+  /** Ana sayfa kartında ürün uyarısı için son israfın en fazla kaç gün önce olduğu */
+  kartGuncellikGun: 60,
 } as const;
 
 export type KocSeviyesi = 0 | 1 | 2 | 3;
@@ -50,6 +52,8 @@ export type UrunUyarisi = {
   incelenen: number;
   israf: number;
   baskinNeden: IsrafNedeni | null;
+  /** Son israf kaydının tarihi (ISO) */
+  sonIsrafTarihi: string;
   gerekce: string;
   oneri: string;
 };
@@ -201,6 +205,7 @@ function urunUyarilariniHesapla(gecmis: GecmisKaydi[]): Map<string, UrunUyarisi>
       incelenen: son.length,
       israf,
       baskinNeden,
+      sonIsrafTarihi: son.find((k) => k.islem === 'israf')?.islemTarihi ?? '',
       gerekce: `Son ${son.length} ${ad} kaydının ${israf} tanesi israf oldu.${nedenMetni}`,
       oneri: nedeneGoreOneri(baskinNeden, ad),
     });
@@ -371,4 +376,35 @@ export function israfKocuHesapla(girdi: KocGirdisi): KocSonucu {
     gecKalma,
     aylikRapor,
   };
+}
+
+/**
+ * Ana sayfadaki koç kartında sırayla gösterilecek mesajlar.
+ * Yalnızca yakın zamanda israf edilen ürünler girer, en yenisi önce gelir.
+ * Liste hiçbir zaman boş dönmez.
+ */
+export function kocKartMesajlari(koc: KocSonucu, simdi: Date = new Date()): string[] {
+  if (koc.acilmayaKalan > 0) {
+    return [`Kişisel öneriler için ${koc.acilmayaKalan} tüketim veya israf kaydı daha gerekiyor.`];
+  }
+
+  const sinir = simdi.getTime() - KOC_ESIKLERI.kartGuncellikGun * 24 * 60 * 60 * 1000;
+  const mesajlar = koc.urunUyarilari
+    .filter((u) => zaman(u.sonIsrafTarihi) >= sinir)
+    .sort((a, b) => zaman(b.sonIsrafTarihi) - zaman(a.sonIsrafTarihi))
+    .map((u) => `${u.ad}: ${u.oneri}`);
+
+  if (koc.gecKalma) {
+    mesajlar.push(
+      `Son ${koc.gecKalma.incelenen} israfın ${koc.gecKalma.sktSonrasi} tanesi son tüketim tarihi geçtikten sonra kaydedildi.`
+    );
+  }
+  const kategori = koc.kategoriIcgoruleri[0];
+  if (kategori) {
+    mesajlar.push(`${kategori.kategori} kategorisinde ${kategori.toplam} kaydın ${kategori.israf} tanesi israf oldu.`);
+  }
+  if (koc.enSikNeden) {
+    mesajlar.push(`En sık israf nedenin: ${koc.enSikNeden.etiket.toLocaleLowerCase('tr-TR')}.`);
+  }
+  return mesajlar.length > 0 ? mesajlar : ['Kayıtlarında tekrarlayan bir israf örüntüsü görünmüyor.'];
 }
