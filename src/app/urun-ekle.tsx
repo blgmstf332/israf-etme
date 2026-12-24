@@ -7,6 +7,7 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BarkodOkuyucu } from '@/components/barkod-okuyucu';
+import { UrunOnerileri } from '@/components/urun-onerileri';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import { Basilabilir, BosDurum, Buton, Cip, CipSirasi, Giris, GirdiAlani, IkonButon } from '@/tasarim/bilesenler';
 import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
@@ -23,9 +24,11 @@ export default function UrunEkleEkrani() {
 
   // Düzenleme modunda mevcut ürün bilgilerini forma bir kez yükle.
   const yuklenenId = useRef<string | null>(null);
+  const yuklenenAd = useRef<string | null>(null);
   useEffect(() => {
     if (duzenlenecek && yuklenenId.current !== duzenlenecek.id) {
       yuklenenId.current = duzenlenecek.id;
+      yuklenenAd.current = duzenlenecek.ad;
       c.duzenlemeyiBaslat(duzenlenecek);
     }
   }, [duzenlenecek, c]);
@@ -153,6 +156,15 @@ export default function UrunEkleEkrani() {
                   </Basilabilir>
                 ) : null
               }
+            />
+            <UrunOnerileri
+              yazilan={f.ad === yuklenenAd.current ? '' : f.ad}
+              onSec={(urun) => {
+                f.setAd(urun.ad);
+                f.setKategori(urun.kategori);
+                // Kullanıcının girdiği miktarın birimini bozma; yalnızca boş formda öner.
+                if (!duzenlemeModu && f.miktar === '1') f.setBirim(urun.birim);
+              }}
             />
             {!duzenlemeModu && c.sonOkunanBarkod !== '' && (
               <Text style={styles.ipucu}>Son okunan barkod: {c.sonOkunanBarkod}</Text>

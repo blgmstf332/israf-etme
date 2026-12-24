@@ -1,8 +1,9 @@
 // Stok listesindeki ürün kartı. Durum rengi soldaki şeritte ve gün bloğunda görünür.
 import { StyleSheet, Text, View } from 'react-native';
 
+import { UrunGorseli } from '@/components/urun-gorseli';
 import { Basilabilir, IkonButon } from '@/tasarim/bilesenler';
-import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
+import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, tazelikRenkleri, tazelikTuru } from '@/tasarim/tema';
 import { kalanGun, miktariGoster, tarihiGoster, type Urun } from '@/utils/urun-veri-modeli';
 
@@ -40,14 +41,6 @@ export function GunBlogu({ gun, kompakt }: { gun: number | null; kompakt?: boole
   );
 }
 
-export function KategoriKutusu({ kategori, boyut = 46 }: { kategori: Urun['kategori']; boyut?: number }) {
-  return (
-    <View style={[styles.kategori, { width: boyut, height: boyut, borderRadius: boyut * 0.32 }]}>
-      <Ikon ad={KATEGORI_IKONLARI[kategori]} boyut={Math.round(boyut * 0.5)} renk={renk.orman} />
-    </View>
-  );
-}
-
 export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSil }: Props) {
   const gun = kalanGun(urun.sonTarih);
   const tur = tazelikTuru(gun);
@@ -61,7 +54,7 @@ export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSi
         olcek={0.985}
         style={styles.ust}
         accessibilityLabel={`${urun.ad}, ${miktariGoster(urun.miktar)} ${urun.birim}, son tüketim ${tarihiGoster(urun.sonTarih)}. Detayları aç`}>
-        <KategoriKutusu kategori={urun.kategori} />
+        <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={56} />
         <View style={styles.bilgi}>
           <Text style={styles.ad} numberOfLines={2}>
             {urun.ad}
@@ -123,7 +116,6 @@ const styles = StyleSheet.create({
     paddingTop: bosluk.md,
     paddingBottom: bosluk.sm,
   },
-  kategori: { backgroundColor: renk.nane, alignItems: 'center', justifyContent: 'center' },
   bilgi: { flex: 1, gap: 3 },
   ad: { fontSize: 17, fontWeight: '700', color: renk.metin, letterSpacing: -0.2 },
   meta: { fontSize: 13, color: renk.metinIkincil },

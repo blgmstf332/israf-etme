@@ -7,7 +7,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { KategoriKutusu } from '@/components/urun-karti';
+import { UrunGorseli } from '@/components/urun-gorseli';
 import { Basilabilir, BosDurum, Buton, Ekran, Giris, IkonButon, IlerlemeCubugu } from '@/tasarim/bilesenler';
 import { Ikon, type IkonAdi } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, tazelikRenkleri, tazelikTuru, yazi } from '@/tasarim/tema';
@@ -179,7 +179,7 @@ export default function IsrafKocuEkrani() {
                     olcek={0.985}
                     onPress={() => router.push({ pathname: '/urun/[id]', params: { id: o.urun.id } })}
                     accessibilityLabel={`${o.urun.ad}, ${kalanMetni(o.kalanGun)}. Detayları aç`}>
-                    <KategoriKutusu kategori={o.urun.kategori} boyut={40} />
+                    <UrunGorseli ad={o.urun.ad} kategori={o.urun.kategori} boyut={40} />
                     <View style={styles.esnek}>
                       <Text style={styles.urunAdi}>{o.urun.ad}</Text>
                       <Text style={styles.kucuk}>

@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
 import { BildirimYoneticisi } from '@/components/bildirim-yoneticisi';
-import { KategoriKutusu } from '@/components/urun-karti';
+import { UrunGorseli } from '@/components/urun-gorseli';
 import type { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import {
   Basilabilir,
@@ -217,7 +217,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
                   style={styles.acilKart}
                   accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}. Detayları aç`}>
                   <View style={[styles.acilUst, { backgroundColor: r.zemin }]}>
-                    <KategoriKutusu kategori={urun.kategori} boyut={36} />
+                    <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
                     <Text style={[styles.acilGun, { color: r.metin }]}>
                       {gun === null ? '–' : Math.abs(gun)}
                       <Text style={styles.acilGunBirim}> gün</Text>
