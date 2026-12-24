@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { StokIcerik } from '@/components/ekranlar/stok-icerik';
 import { MiktarIslemiModal } from '@/components/miktar-islemi-modal';
@@ -32,11 +32,11 @@ export default function StokSayfasi() {
         }}
       />
       {/* Ekran içeriğinin üstünde yüzen ekleme butonu */}
-      <Animated.View entering={ZoomIn.delay(250).springify().damping(14)} style={styles.fabKap} pointerEvents="box-none">
+      <Animated.View entering={FadeIn.delay(150).duration(220)} style={styles.fabKap} pointerEvents="box-none">
         <Basilabilir
           onPress={() => router.push('/urun-ekle')}
           style={styles.fab}
-          olcek={0.94}
+          olcek={0.97}
           accessibilityLabel="Yeni ürün ekle">
           <Ikon ad="ekle" boyut={22} renk={renk.metinTers} />
           <Text style={styles.fabYazi}>Ürün ekle</Text>

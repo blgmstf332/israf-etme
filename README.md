@@ -140,25 +140,21 @@ pie showData
 
 ```text
 israf-etme/
-├── assets/
+├── assets/          # App icons and product photos
+├── docs/            # Presentation notes
+├── scripts/         # Unit test runner
 ├── src/
-│   ├── app/
-│   │   ├── _layout.tsx
-│   │   ├── index.tsx
-│   │   └── explore.tsx
-│   ├── components/
-│   │   ├── alisveris-ekrani.tsx
-│   │   ├── bildirim-yoneticisi.tsx
-│   │   ├── istatistik-ekrani.tsx
-│   │   └── karsilama-ekrani.tsx
-│   ├── constants/
-│   └── hooks/
+│   ├── app/         # Screens (Expo Router)
+│   ├── components/  # Shared UI pieces and screen contents
+│   ├── context/     # Accounts and application data
+│   ├── hooks/
+│   ├── katalog/     # Offline product catalogue
+│   ├── services/    # Barcode lookup, list export
+│   ├── tasarim/     # Design system
+│   └── utils/       # Data models and business rules
+├── tests/
 ├── app.json
-├── package.json
-├── package-lock.json
-├── tsconfig.json
-├── LICENSE
-└── README.md
+└── package.json
 ```
 
 Core application files and directories.
@@ -193,22 +189,18 @@ npm run android
 - [x] Category-based analytics
 - [x] Weekly statistics
 - [x] Persistent local storage
-- [ ] Personalized food waste recommendations
+- [x] Rule-based food waste recommendations (İsraf Koçu)
 - [ ] Quantity-based waste analytics
 - [ ] Predictive consumption analysis
-- [ ] Barcode scanning
+- [x] Barcode scanning
 - [ ] Cloud synchronization
-- [ ] Automated testing
+- [x] Automated unit tests
 - [ ] Cross-platform validation
 
 ## Limitations & Future Improvements
 
-- Develop personalized, data-driven food waste recommendations.
 - Extend record-based analytics to standardized quantities.
-- Improve Android notification channel configuration.
-- Add automated tests for data validation and persistence.
 - Validate behavior across supported mobile platforms.
-- Improve application interface and remove unused starter components.
 
 ## License
 

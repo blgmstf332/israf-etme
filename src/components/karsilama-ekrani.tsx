@@ -10,7 +10,7 @@ import {
   View,
 } from 'react-native';
 
-import { Ikon } from '@/tasarim/ikon';
+import { Logo } from '@/tasarim/logo';
 import { renk } from '@/tasarim/tema';
 
 
@@ -115,7 +115,7 @@ export function KarsilamaEkrani() {
         >
 
           <View style={styles.logo}>
-            <Ikon ad="yaprak" boyut={44} renk={renk.taze} />
+            <Logo boyut={64} />
           </View>
 
           <Text style={styles.heading}>

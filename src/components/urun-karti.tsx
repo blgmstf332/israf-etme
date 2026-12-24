@@ -2,10 +2,10 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { UrunGorseli } from '@/components/urun-gorseli';
-import { Basilabilir, IkonButon } from '@/tasarim/bilesenler';
+import { Basilabilir, IkonButon, TekSatir } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, tazelikRenkleri, tazelikTuru } from '@/tasarim/tema';
-import { kalanGun, miktariGoster, tarihiGoster, type Urun } from '@/utils/urun-veri-modeli';
+import { kalanGun, miktariGoster, sonTarihMetni, type Urun } from '@/utils/urun-veri-modeli';
 
 type Props = {
   urun: Urun;
@@ -53,18 +53,18 @@ export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSi
         onPress={onDetay}
         olcek={0.985}
         style={styles.ust}
-        accessibilityLabel={`${urun.ad}, ${miktariGoster(urun.miktar)} ${urun.birim}, son tüketim ${tarihiGoster(urun.sonTarih)}. Detayları aç`}>
+        accessibilityLabel={`${urun.ad}, ${miktariGoster(urun.miktar)} ${urun.birim}, son tüketim ${sonTarihMetni(urun)}. Detayları aç`}>
         <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={56} />
         <View style={styles.bilgi}>
           <Text style={styles.ad} numberOfLines={2}>
             {urun.ad}
           </Text>
-          <Text style={styles.meta} numberOfLines={1}>
+          <Text style={styles.meta} numberOfLines={2}>
             {miktariGoster(urun.miktar)} {urun.birim} · {urun.kategori}
           </Text>
           <View style={styles.tarihSatiri}>
             <Ikon ad="takvim" boyut={13} renk={renk.metinSoluk} />
-            <Text style={styles.tarih}>{tarihiGoster(urun.sonTarih)}</Text>
+            <Text style={[styles.tarih, urun.tarihTahmini && styles.tarihTahmini]}>{sonTarihMetni(urun)}</Text>
           </View>
         </View>
         <GunBlogu gun={gun} />
@@ -76,14 +76,14 @@ export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSi
           style={[styles.eylem, styles.tuketildi]}
           accessibilityLabel={`${urun.ad} tüketildi olarak işaretle`}>
           <Ikon ad="onay" boyut={18} renk={renk.metinTers} />
-          <Text style={styles.tuketildiYazi}>Tüketildi</Text>
+          <TekSatir style={styles.tuketildiYazi}>Tüketildi</TekSatir>
         </Basilabilir>
         <Basilabilir
           onPress={onIsraf}
           style={[styles.eylem, styles.israf]}
           accessibilityLabel={`${urun.ad} israf edildi olarak işaretle`}>
           <Ikon ad="geriDonusum" boyut={18} renk={renk.kirmiziKoyu} />
-          <Text style={styles.israfYazi}>İsraf</Text>
+          <TekSatir style={styles.israfYazi}>İsraf</TekSatir>
         </Basilabilir>
         <IkonButon ikon="duzenle" etiket={`${urun.ad} düzenle`} onPress={onDuzenle} zemin={renk.yuzeyIkincil} boyut={46} />
         <IkonButon
@@ -121,6 +121,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, color: renk.metinIkincil },
   tarihSatiri: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   tarih: { fontSize: 12, color: renk.metinSoluk, fontVariant: ['tabular-nums'] },
+  tarihTahmini: { color: renk.amberKoyu, fontWeight: '700' },
   gunBlok: {
     minWidth: 64,
     paddingHorizontal: 8,
@@ -146,10 +147,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 4,
+    paddingHorizontal: 6,
   },
   tuketildi: { backgroundColor: renk.orman },
-  tuketildiYazi: { color: renk.metinTers, fontWeight: '700', fontSize: 14 },
+  tuketildiYazi: { color: renk.metinTers, fontWeight: '700', fontSize: 13 },
   israf: { backgroundColor: renk.kirmiziZemin },
-  israfYazi: { color: renk.kirmiziKoyu, fontWeight: '700', fontSize: 14 },
+  israfYazi: { color: renk.kirmiziKoyu, fontWeight: '700', fontSize: 13 },
 });

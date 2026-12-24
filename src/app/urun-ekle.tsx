@@ -3,13 +3,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BarkodOkuyucu } from '@/components/barkod-okuyucu';
+import { gecmisTarihiOnayla, TarihBilinmiyor } from '@/components/tarih-bilinmiyor';
 import { UrunOnerileri } from '@/components/urun-onerileri';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
-import { Basilabilir, BosDurum, Buton, Cip, CipSirasi, Giris, GirdiAlani, IkonButon } from '@/tasarim/bilesenler';
+import { Basilabilir, BosDurum, Buton, Cip, CipSirasi, Giris, GirdiAlani, IkonButon, type GirdiReferansi } from '@/tasarim/bilesenler';
 import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
 import { bosluk, kose, renk, tazelikRenkleri, tazelikTuru, yazi } from '@/tasarim/tema';
 import { gunSonrasi, HIZLI_TARIHLER, miktarAdimla, tarihMaskesi, tarihOnizleme } from '@/utils/form-yardimcilari';
@@ -47,6 +48,8 @@ export default function UrunEkleEkrani() {
         setAd: c.setDuzenlemeAdi,
         tarih: c.duzenlemeTarihi,
         setTarih: c.setDuzenlemeTarihi,
+        tahmini: c.duzenlemeTahmini,
+        setBilinmiyor: c.duzenlemeTarihiBilinmiyor,
         kategori: c.duzenlemeKategorisi,
         setKategori: c.setDuzenlemeKategorisi,
         miktar: c.duzenlemeMiktari,
@@ -59,6 +62,8 @@ export default function UrunEkleEkrani() {
         setAd: c.setUrunAdi,
         tarih: c.tarih,
         setTarih: c.setTarih,
+        tahmini: c.tarihTahmini,
+        setBilinmiyor: c.tarihBilinmiyor,
         kategori: c.kategori,
         setKategori: c.setKategori,
         miktar: c.miktar,
@@ -69,6 +74,7 @@ export default function UrunEkleEkrani() {
 
   const [denendi, setDenendi] = useState(false);
   const [basarili, setBasarili] = useState(false);
+  const tarihAlani = useRef<GirdiReferansi>(null);
 
   const isoTarih = tarihiDuzenle(f.tarih);
   const gun = isoTarih ? kalanGun(isoTarih) : null;
@@ -81,8 +87,6 @@ export default function UrunEkleEkrani() {
     hataGoster && miktariDuzenle(f.miktar) === null ? 'Miktar 2 veya 2,5 gibi olmalı.' : undefined;
 
   const kaydet = () => {
-    setDenendi(true);
-    if (f.ad.trim() === '' || isoTarih === null || miktariDuzenle(f.miktar) === null) return;
     const tamam = duzenlemeModu ? c.duzenlemeyiKaydet() : c.urunEkle();
     if (!tamam) return;
     setBasarili(true);
@@ -90,6 +94,14 @@ export default function UrunEkleEkrani() {
       if (router.canGoBack()) router.back();
       else router.replace('/stok');
     }, 950);
+  };
+
+  const kaydetmeyiDene = () => {
+    setDenendi(true);
+    if (f.ad.trim() === '' || isoTarih === null || miktariDuzenle(f.miktar) === null) return;
+    // Yeni eklemede geçmiş tarih çoğunlukla yazım hatasıdır; düzenlemede sorulmaz.
+    if (duzenlemeModu) kaydet();
+    else gecmisTarihiOnayla(isoTarih, kaydet, () => tarihAlani.current?.focus());
   };
 
   const kapat = () => {
@@ -174,6 +186,7 @@ export default function UrunEkleEkrani() {
           <Giris sira={1} style={styles.bolum}>
             <Text style={styles.soru}>Son tüketim tarihi</Text>
             <GirdiAlani
+              ref={tarihAlani}
               ikon="takvim"
               placeholder="GG.AA.YYYY"
               value={f.tarih}
@@ -187,25 +200,21 @@ export default function UrunEkleEkrani() {
               {HIZLI_TARIHLER.map((h) => {
                 const deger = gunSonrasi(h.gun);
                 return (
-                  <Cip key={h.etiket} etiket={h.etiket} secili={f.tarih === deger} onPress={() => f.setTarih(deger)} />
+                  <Cip key={h.etiket} etiket={h.etiket} secili={!f.tahmini && f.tarih === deger} onPress={() => f.setTarih(deger)} />
                 );
               })}
             </CipSirasi>
-            {!duzenlemeModu && c.onerilenTarih !== null && f.tarih === c.onerilenTarih && (
-              <Animated.View entering={FadeIn.duration(250)} style={styles.oneriKutu} accessibilityLiveRegion="polite">
-                <Ikon ad="uyari" boyut={16} renk={renk.amberKoyu} />
-                <Text style={styles.oneriYazi}>
-                  Bu tarih {f.kategori} için tahmini bir öneridir. Ambalajdaki son tüketim tarihini girmeyi unutma.
-                </Text>
-              </Animated.View>
-            )}
+            <TarihBilinmiyor secili={f.tahmini} kategori={f.kategori} onDegis={f.setBilinmiyor} />
             {isoTarih && (
               <Animated.View
                 key={isoTarih}
                 entering={FadeIn.duration(250)}
                 style={[styles.onizleme, { backgroundColor: durumRengi.zemin }]}>
                 <Ikon ad="saat" boyut={16} renk={durumRengi.metin} />
-                <Text style={[styles.onizlemeYazi, { color: durumRengi.metin }]}>{tarihOnizleme(isoTarih, gun)}</Text>
+                <Text style={[styles.onizlemeYazi, { color: durumRengi.metin }]}>
+                  {f.tahmini ? 'Tahmini · ' : ''}
+                  {tarihOnizleme(isoTarih, gun)}
+                </Text>
               </Animated.View>
             )}
           </Giris>
@@ -244,7 +253,7 @@ export default function UrunEkleEkrani() {
                     accessibilityRole="radio"
                     accessibilityState={{ selected: secili }}
                     accessibilityLabel={k}
-                    olcek={0.95}
+                    olcek={0.98}
                     style={[styles.kategoriKutu, secili && styles.kategoriSecili]}>
                     <Ikon ad={KATEGORI_IKONLARI[k]} boyut={24} renk={secili ? renk.metinTers : renk.orman} />
                     <Text style={[styles.kategoriYazi, secili && styles.kategoriYaziSecili]} numberOfLines={2}>
@@ -352,7 +361,7 @@ export default function UrunEkleEkrani() {
           <Buton
             baslik={!c.yuklendi ? 'Veriler yükleniyor…' : duzenlemeModu ? 'Değişiklikleri kaydet' : 'Dolaba ekle'}
             ikon={duzenlemeModu ? 'onay' : 'ekle'}
-            onPress={kaydet}
+            onPress={kaydetmeyiDene}
             disabled={!c.yuklendi || basarili}
           />
         </View>
@@ -370,7 +379,7 @@ export default function UrunEkleEkrani() {
 
       {basarili && (
         <Animated.View entering={FadeIn.duration(180)} style={styles.basariOrtu} pointerEvents="none">
-          <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.basariDaire}>
+          <Animated.View entering={FadeIn.duration(220)} style={styles.basariDaire}>
             <Ikon ad="onay" boyut={48} renk={renk.metinTers} />
           </Animated.View>
           <Animated.Text entering={FadeInDown.delay(150)} style={styles.basariYazi} accessibilityLiveRegion="assertive">
@@ -417,16 +426,6 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: kose.md,
   },
-  oneriKutu: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: kose.md,
-    backgroundColor: renk.amberZemin,
-  },
-  oneriYazi: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: renk.amberKoyu },
   onizlemeYazi: { fontSize: 13, fontWeight: '700', flex: 1 },
   kategoriIzgara: { flexDirection: 'row', flexWrap: 'wrap', gap: bosluk.xs },
   kategoriKutu: {

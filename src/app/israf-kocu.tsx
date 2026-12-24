@@ -186,6 +186,7 @@ export default function IsrafKocuEkrani() {
                       <Text style={styles.urunAdi}>{o.urun.ad}</Text>
                       <Text style={styles.kucuk}>
                         {miktariGoster(o.urun.miktar)} {o.urun.birim} · {o.urun.kategori}
+                        {o.urun.tarihTahmini ? ' · tahmini tarih' : ''}
                       </Text>
                       {o.gecmisUyarisi && <Text style={styles.uyari}>{o.gecmisUyarisi}</Text>}
                     </View>
@@ -220,7 +221,7 @@ export default function IsrafKocuEkrani() {
                   <Oneri metin={u.oneri} />
                 </View>
               ))}
-              <Buton baslik="Alışveriş listesine git" ikon="sepet" kucuk onPress={() => router.push('/alisveris')} />
+              <Buton baslik="Alışveriş listesine git" ikon="sepet" kucuk onPress={() => router.dismissTo('/alisveris')} />
             </Kart>
           )}
 

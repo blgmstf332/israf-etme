@@ -24,11 +24,9 @@ import { ProfilRozeti } from '@/components/profil-rozeti';
 import { useProfil } from '@/context/profil-context';
 import { Basilabilir, Buton, GirdiAlani, IkonButon } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
+import { Logo } from '@/tasarim/logo';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 import { PROFIL_ADI_SINIRI } from '@/utils/profil-modeli';
-
-const MAKS_DENEME = 5;
-const KILIT_SURESI_SN = 30;
 
 type Mod = 'giris' | 'kayit';
 
@@ -48,8 +46,7 @@ export default function GirisEkrani() {
   const [yeniPin, setYeniPin] = useState('');
   const [yeniPinTekrar, setYeniPinTekrar] = useState('');
 
-  // Art arda hatalı PIN denemelerinde kısa kilit
-  const [hataliDeneme, setHataliDeneme] = useState(0);
+  // Çok fazla hatalı PIN girilince bekleme süresi (sayaç hesap kaydında kalıcıdır)
   const [kilitBitis, setKilitBitis] = useState<number | null>(null);
   const [kalanSn, setKalanSn] = useState(0);
   const zamanlayici = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -60,7 +57,6 @@ export default function GirisEkrani() {
       const kalan = Math.ceil((kilitBitis - Date.now()) / 1000);
       if (kalan <= 0) {
         setKilitBitis(null);
-        setHataliDeneme(0);
         setKalanSn(0);
         setHata(undefined);
       } else {
@@ -94,6 +90,8 @@ export default function GirisEkrani() {
   const hesapSec = (id: string) => {
     setSeciliId(id);
     setPin('');
+    setKilitBitis(null);
+    setKalanSn(0);
     setHata(undefined);
   };
 
@@ -108,16 +106,10 @@ export default function GirisEkrani() {
     try {
       const sonuc = await girisYap(secili.id, pin, hatirla);
       if (!sonuc.basarili) {
-        const deneme = hataliDeneme + 1;
-        setHataliDeneme(deneme);
         setPin('');
         salla();
-        if (deneme >= MAKS_DENEME) {
-          setKilitBitis(Date.now() + KILIT_SURESI_SN * 1000);
-          setHata(`Çok fazla hatalı deneme. ${KILIT_SURESI_SN} saniye bekle.`);
-        } else {
-          setHata(`${sonuc.hata} (${MAKS_DENEME - deneme} hakkın kaldı)`);
-        }
+        setHata(sonuc.hata);
+        if (sonuc.kilitBitis) setKilitBitis(sonuc.kilitBitis);
       }
     } finally {
       setMesgul(false);
@@ -170,7 +162,7 @@ export default function GirisEkrani() {
         <View style={[styles.yaprak, styles.yaprak2]} />
         <Animated.View entering={FadeInDown.duration(500)} style={styles.marka}>
           <View style={styles.logo}>
-            <Ikon ad="yaprak" boyut={30} renk={renk.taze} />
+            <Logo boyut={44} />
           </View>
           <Text style={styles.markaAd} accessibilityRole="header">
             İsrafEtme
@@ -212,7 +204,7 @@ export default function GirisEkrani() {
                         <View style={[styles.halka, aktif && { borderColor: p.renk }]}>
                           <ProfilRozeti profil={p} boyut={60} />
                         </View>
-                        <Text style={[styles.hesapAd, aktif && styles.hesapAdAktif]} numberOfLines={1}>
+                        <Text style={[styles.hesapAd, aktif && styles.hesapAdAktif]} numberOfLines={2}>
                           {p.ad}
                         </Text>
                         {p.pin && <Ikon ad="kilit" boyut={12} renk={renk.metinSoluk} />}
@@ -273,7 +265,8 @@ export default function GirisEkrani() {
               <Animated.View key="kayit" entering={FadeIn.duration(250)} style={styles.form}>
                 <Text style={styles.baslik}>Yeni hesap</Text>
                 <Text style={styles.aciklama}>
-                  Evdeki herkes kendi hesabıyla kendi dolaplarını yönetebilir.
+                  Evdeki herkes kendi hesabıyla kendi dolaplarını yönetebilir. Buraya kendi adını yaz; dolaplarını
+                  sonra adlandırırsın.
                 </Text>
                 <GirdiAlani
                   etiket="Adın"
@@ -399,7 +392,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   yeniHalka: { borderColor: renk.naneKoyu, borderStyle: 'dashed', backgroundColor: renk.nane },
-  hesapAd: { ...yazi.kucuk, color: renk.metinIkincil, maxWidth: 76 },
+  hesapAd: { textAlign: 'center', ...yazi.kucuk, color: renk.metinIkincil, maxWidth: 76 },
   hesapAdAktif: { color: renk.metin, fontWeight: '800' },
   bilgiKutusu: {
     flexDirection: 'row',

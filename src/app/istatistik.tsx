@@ -1,9 +1,10 @@
+import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { useUygulama } from '@/context/uygulama-context';
-import { BolumBasligi, BosDurum, Ekran, Giris, IlerlemeCubugu, ParcaliCubuk, SayfaBasligi, Sayac } from '@/tasarim/bilesenler';
+import { BolumBasligi, BosDurum, Ekran, Giris, IkonButon, IlerlemeCubugu, ParcaliCubuk, SayfaBasligi, Sayac } from '@/tasarim/bilesenler';
 import { Ikon, KATEGORI_IKONLARI, type IkonAdi } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 import type { GecmisKaydi, Kategori } from '@/utils/urun-veri-modeli';
@@ -64,6 +65,7 @@ function yuzdeYaz(oran: number): string {
 }
 
 export default function IstatistikSayfasi() {
+  const router = useRouter();
   const { veriler, yuklendi, yuklemeHatasi } = useUygulama();
   const { gecmis, urunler } = veriler;
 
@@ -105,7 +107,17 @@ export default function IstatistikSayfasi() {
   const israfYaprak = toplamIslem > 0 ? Math.round((ozet.israfSayisi / toplamIslem) * 20) : 0;
 
   return (
-    <Ekran>
+    <Ekran
+      kenarlar={['top', 'left', 'right', 'bottom']}
+      ust={
+        <View style={styles.ust}>
+          <IkonButon
+            ikon="geri"
+            etiket="Önceki sayfaya dön"
+            onPress={() => (router.canGoBack() ? router.back() : router.navigate('/'))}
+          />
+        </View>
+      }>
       <SayfaBasligi
         ustBaslik="Analiz"
         baslik="İstatistikler"
@@ -143,7 +155,7 @@ export default function IstatistikSayfasi() {
               {Array.from({ length: 20 }).map((_, i) => {
                 const israf = i >= 20 - israfYaprak;
                 return (
-                  <Animated.View key={i} entering={ZoomIn.delay(150 + i * 25).duration(260)}>
+                  <Animated.View key={i} entering={FadeIn.delay(Math.min(i, 12) * 15).duration(220)}>
                     <Ikon ad="yaprak" boyut={22} renk={israf ? renk.kirmizi : renk.taze} />
                   </Animated.View>
                 );
@@ -243,6 +255,7 @@ export default function IstatistikSayfasi() {
 }
 
 const styles = StyleSheet.create({
+  ust: { paddingHorizontal: bosluk.md, paddingVertical: bosluk.xs, alignItems: 'flex-start' },
   hero: { backgroundColor: renk.orman, borderRadius: kose.xl, padding: bosluk.xl, gap: bosluk.md, ...golge.belirgin },
   heroEtiket: { ...yazi.etiket, fontSize: 11, color: renk.taze },
   heroSatir: { flexDirection: 'row', alignItems: 'flex-end', gap: bosluk.md },

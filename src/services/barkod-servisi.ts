@@ -176,7 +176,8 @@ export async function barkoddanUrunBul(
     const kategori = kategoriTahmin(urun.categories_tags);
 
     return {
-      ad: tamAd,
+      // Formdaki ürün adı sınırıyla aynı.
+      ad: tamAd.slice(0, 80).trim(),
       barkod,
       ...(miktar ?? {}),
       ...(kategori ? { kategori } : {}),

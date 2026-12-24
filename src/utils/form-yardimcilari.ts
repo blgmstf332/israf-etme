@@ -1,6 +1,6 @@
 // Ürün formu için yalnızca giriş kolaylığı sağlayan yardımcılar.
 // Doğrulama yine urun-veri-modeli içindeki tarihiDuzenle / miktariDuzenle ile yapılır.
-import { miktariDuzenle, miktariGoster, type Birim, type Kategori } from './urun-veri-modeli';
+import { kalanGun, miktariDuzenle, miktariGoster, type Birim, type Kategori } from './urun-veri-modeli';
 
 // Yazılan rakamları GG.AA.YYYY biçimine getirir (noktaları otomatik ekler).
 export function tarihMaskesi(giris: string): string {
@@ -10,9 +10,9 @@ export function tarihMaskesi(giris: string): string {
   return `${rakamlar.slice(0, 2)}.${rakamlar.slice(2, 4)}.${rakamlar.slice(4)}`;
 }
 
-// Bugünden belirli gün sonrasını GG.AA.YYYY olarak verir.
-export function gunSonrasi(gun: number): string {
-  const d = new Date();
+// Bugünden (ya da verilen günden) belirli gün sonrasını GG.AA.YYYY olarak verir.
+export function gunSonrasi(gun: number, baslangic: Date = new Date()): string {
+  const d = new Date(baslangic);
   d.setDate(d.getDate() + gun);
   return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`;
 }
@@ -54,8 +54,15 @@ export function tarihOnizleme(iso: string, gun: number | null): string {
   return `${gun} gün sonra · ${metin}`;
 }
 
-// Barkodla eklenen ürünler için kategoriye göre önerilen raf ömrü (gün).
-// Yalnızca başlangıç önerisidir; kullanıcı ambalajdaki tarihle değiştirmelidir.
+// Tarihi geçmiş ürün eklenirken sorulacak soru. Tarih geçmemişse null.
+export function gecmisTarihSorusu(iso: string): string | null {
+  const gun = kalanGun(iso);
+  if (gun === null || gun >= 0) return null;
+  return `Bu ürünün tarihi ${-gun} gün önce geçmiş. Tarihi kontrol ettin mi?`;
+}
+
+// Tarihi bilinmeyen ürünler için kategoriye göre varsayılan süre (gün).
+// Kaba bir tahmindir, ürünün güvenle yenebileceğini göstermez; ambalajdaki tarih esastır.
 export const ONERILEN_RAF_OMRU: Record<Kategori, number> = {
   'Süt Ürünleri': 7,
   'Sebze & Meyve': 5,
@@ -64,3 +71,9 @@ export const ONERILEN_RAF_OMRU: Record<Kategori, number> = {
   İçecek: 90,
   Diğer: 30,
 };
+
+// Bilinmeyen tarih için GG.AA.YYYY tahmini. Eklenme tarihi verilirse ondan başlar.
+export function tahminiTarih(kategori: Kategori, eklenmeTarihi?: string): string {
+  const zaman = eklenmeTarihi ? Date.parse(eklenmeTarihi) : NaN;
+  return gunSonrasi(ONERILEN_RAF_OMRU[kategori], Number.isNaN(zaman) ? new Date() : new Date(zaman));
+}

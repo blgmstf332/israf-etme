@@ -1,8 +1,8 @@
 // Ana sayfa (pano). Tüm sayılar kullanıcının gerçek stok ve geçmiş kayıtlarından hesaplanır.
-import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInRight } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { BildirimYoneticisi } from '@/components/bildirim-yoneticisi';
 import { DolapGecisi } from '@/components/dolap-gecisi';
@@ -18,6 +18,7 @@ import {
   IkonButon,
   ParcaliCubuk,
   Sayac,
+  TekSatir,
 } from '@/tasarim/bilesenler';
 import { Ikon, type IkonAdi } from '@/tasarim/ikon';
 import {
@@ -30,8 +31,9 @@ import {
   tazelikTuru,
   yazi,
 } from '@/tasarim/tema';
-import { israfKocuHesapla, KOC_ESIKLERI } from '@/utils/israf-kocu';
-import { kalanGun, tarihiGoster } from '@/utils/urun-veri-modeli';
+import { israfKocuHesapla, kocKartMesajlari, KOC_ESIKLERI } from '@/utils/israf-kocu';
+import { selamlamaAdi } from '@/utils/profil-modeli';
+import { kalanGun, sonTarihMetni } from '@/utils/urun-veri-modeli';
 
 type Controller = ReturnType<typeof useIsrafetmeController>;
 
@@ -45,7 +47,7 @@ function selamlama(saat: number): string {
 export function AnaSayfaIcerik({ c }: { c: Controller }) {
   const router = useRouter();
   const { urunler, gecmis, satinAlmalar, yuklendi } = c;
-  const { aktifProfil, profiller } = useProfil();
+  const { aktifProfil, profiller, dolaplar } = useProfil();
   const { veriler } = useUygulama();
   // Bildirimler seçili dolaptan bağımsız olarak hesabın bütün ürünlerini kapsar.
   const cokluHesap = profiller.length > 1;
@@ -94,14 +96,17 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
   const tarihMetni = simdi.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' });
   const ayAdi = simdi.toLocaleDateString('tr-TR', { month: 'long' });
 
-  const kocMetni =
-    koc.acilmayaKalan > 0
-      ? `Kişisel öneriler için ${koc.acilmayaKalan} tüketim veya israf kaydı daha gerekiyor.`
-      : koc.urunUyarilari[0]
-        ? `${koc.urunUyarilari[0].ad}: ${koc.urunUyarilari[0].oneri}`
-        : koc.enSikNeden
-          ? `En sık israf nedenin: ${koc.enSikNeden.etiket.toLocaleLowerCase('tr-TR')}.`
-          : 'Kayıtlarında tekrarlayan bir israf örüntüsü görünmüyor.';
+  const kisiAdi = selamlamaAdi(aktifProfil.ad, dolaplar);
+
+  // Koç kartı ana sayfaya her dönüşte sıradaki mesajı gösterir.
+  const [kocSirasi, setKocSirasi] = useState(() => new Date().getDate());
+  useFocusEffect(
+    useCallback(() => {
+      return () => setKocSirasi((s) => s + 1);
+    }, [])
+  );
+  const kocMesajlari = useMemo(() => kocKartMesajlari(koc), [koc]);
+  const kocMetni = kocMesajlari[kocSirasi % kocMesajlari.length];
 
   return (
     <>
@@ -109,15 +114,24 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
       <Giris sira={0} style={styles.ust}>
         <View style={styles.esnek}>
           <Text style={styles.tarih}>{tarihMetni}</Text>
-          <Text style={styles.selam} accessibilityRole="header" numberOfLines={1}>
-            {selamlama(simdi.getHours())}, {aktifProfil.ad.split(' ')[0]}
-          </Text>
+          <TekSatir style={styles.selam} accessibilityRole="header">
+            {selamlama(simdi.getHours())}
+            {kisiAdi ? `, ${kisiAdi}` : ''}
+          </TekSatir>
+          {!kisiAdi && (
+            <Basilabilir
+              onPress={() => router.push('/hesabim')}
+              style={styles.adEkle}
+              accessibilityLabel="Adını ekle. Hesabım ekranını açar">
+              <Text style={styles.adEkleYazi}>Sana adınla seslenelim: adını yaz</Text>
+              <Ikon ad="ileri" boyut={16} renk={renk.orman} />
+            </Basilabilir>
+          )}
           <View style={styles.dolapHap}>
             <DolapGecisi />
           </View>
         </View>
         <IkonButon ikon="koc" etiket="İsraf Koçu" onPress={() => router.push('/israf-kocu')} />
-        <IkonButon ikon="sepet" etiket="Alışveriş listem" onPress={() => router.push('/alisveris')} />
       </Giris>
 
       {/* Hero: dolap tazeliği */}
@@ -130,7 +144,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           <View style={styles.heroUst}>
             <View style={styles.heroEtiket}>
               <Ikon ad="yaprak" boyut={14} renk={renk.taze} />
-              <Text style={styles.heroEtiketYazi}>DOLAP TAZELİĞİ</Text>
+              <TekSatir style={styles.heroEtiketYazi}>DOLAP TAZELİĞİ</TekSatir>
             </View>
           </View>
 
@@ -155,7 +169,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
               <View style={styles.heroSayiSatiri}>
                 <Sayac deger={ozet.oran} onEk="%" style={styles.heroSayi} />
                 <Text style={styles.heroSayiYan}>
-                  {ozet.guvenli} / {urunler.length} ürün{'\n'}güvende
+                  {ozet.guvenli} / {urunler.length} ürünün{'\n'}süresi var
                 </Text>
               </View>
               <ParcaliCubuk
@@ -186,7 +200,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           <View style={styles.anaEylemIkon}>
             <Ikon ad="ekle" boyut={26} renk={renk.taze} />
           </View>
-          <Text style={styles.anaEylemYazi}>Ürün{'\n'}ekle</Text>
+          <TekSatir style={styles.anaEylemYazi}>Ürün ekle</TekSatir>
         </Basilabilir>
         <View style={styles.ikincilEylemler}>
           <KucukEylem
@@ -196,6 +210,22 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           />
           <KucukEylem ikon="stok" etiket="Dolabımı gör" onPress={() => router.push('/stok')} />
         </View>
+      </Giris>
+
+      <Giris sira={2}>
+        <Basilabilir
+          onPress={() => router.push('/alisveris')}
+          style={styles.alisveris}
+          accessibilityLabel="Alışveriş listem. Öneri al, listeni kaydet veya paylaş">
+          <View style={styles.kucukEylemIkon}>
+            <Ikon ad="sepet" boyut={20} renk={renk.orman} />
+          </View>
+          <View style={styles.esnek}>
+            <TekSatir style={styles.alisverisBaslik}>Alışveriş listem</TekSatir>
+            <Text style={styles.alisverisYazi}>Öneri al, listeni kaydet veya paylaş</Text>
+          </View>
+          <Ikon ad="ileri" boyut={18} renk={renk.metinSoluk} />
+        </Basilabilir>
       </Giris>
 
       {/* Önce bunları tüket */}
@@ -228,11 +258,11 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           {ozet.acilListe.map(({ urun, gun }, i) => {
             const r = tazelikRenkleri[tazelikTuru(gun)];
             return (
-              <Animated.View key={urun.id} entering={FadeInRight.duration(420).delay(180 + Math.min(i, 6) * 70)}>
+              <Animated.View key={urun.id} entering={FadeIn.duration(240).delay(Math.min(i, 6) * 30)}>
                 <Basilabilir
                   onPress={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}
                   style={styles.acilKart}
-                  accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}. Detayları aç`}>
+                  accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}${urun.tarihTahmini ? ', tahmini tarih' : ''}. Detayları aç`}>
                   <View style={[styles.acilUst, { backgroundColor: r.zemin }]}>
                     <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
                     <Text style={[styles.acilGun, { color: r.metin }]}>
@@ -241,11 +271,11 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
                     </Text>
                   </View>
                   <View style={styles.acilAlt}>
-                    <Text style={styles.acilAd} numberOfLines={1}>
+                    <Text style={styles.acilAd} numberOfLines={2}>
                       {urun.ad}
                     </Text>
-                    <Text style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</Text>
-                    <Text style={styles.acilTarih}>{tarihiGoster(urun.sonTarih)}</Text>
+                    <TekSatir style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</TekSatir>
+                    <TekSatir style={styles.acilTarih}>{sonTarihMetni(urun)}</TekSatir>
                   </View>
                 </Basilabilir>
               </Animated.View>
@@ -288,8 +318,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
       <Giris sira={6}>
         <BolumBasligi
           baslik={`${ayAdi.charAt(0).toLocaleUpperCase('tr-TR')}${ayAdi.slice(1)} özeti`}
-          eylem={{ etiket: 'İstatistikler', onPress: () => router.push('/istatistik') }}
-        />
+                  />
       </Giris>
       <Giris sira={7} style={styles.ay}>
         <View style={styles.aySatir}>
@@ -312,6 +341,13 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
               )} kadarı tüketimle sonuçlandı.`}{' '}
           Tüm zamanlar: {ozet.toplamTuketilen} tüketim, {ozet.toplamIsraf} israf.
         </Text>
+        <Buton
+          baslik="İstatistikleri gör"
+          ikon="istatistik"
+          tur="ikincil"
+          kucuk
+          onPress={() => router.push('/istatistik')}
+        />
       </Giris>
 
       <Giris sira={8}>
@@ -331,7 +367,7 @@ function Lejant({ renk: r, sayi, etiket }: { renk: string; sayi: number; etiket:
     <View style={styles.lejantOge} accessible accessibilityLabel={`${etiket}: ${sayi}`}>
       <View style={[styles.lejantNokta, { backgroundColor: r }]} />
       <Text style={styles.lejantSayi}>{sayi}</Text>
-      <Text style={styles.lejantYazi}>{etiket}</Text>
+      <TekSatir style={styles.lejantYazi}>{etiket}</TekSatir>
     </View>
   );
 }
@@ -342,7 +378,7 @@ function KucukEylem({ ikon, etiket, onPress }: { ikon: IkonAdi; etiket: string; 
       <View style={styles.kucukEylemIkon}>
         <Ikon ad={ikon} boyut={20} renk={renk.orman} />
       </View>
-      <Text style={styles.kucukEylemYazi}>{etiket}</Text>
+      <TekSatir style={styles.kucukEylemYazi}>{etiket}</TekSatir>
       <Ikon ad="ileri" boyut={18} renk={renk.metinSoluk} />
     </Basilabilir>
   );
@@ -363,7 +399,7 @@ function AySayisi({
     <View style={styles.aySayi}>
       <View style={styles.aySayiUst}>
         <Ikon ad={ikon} boyut={16} renk={r} />
-        <Text style={styles.aySayiEtiket}>{etiket}</Text>
+        <TekSatir style={styles.aySayiEtiket}>{etiket}</TekSatir>
       </View>
       <Sayac deger={deger} style={[styles.aySayiDeger, { color: r }]} />
     </View>
@@ -375,7 +411,9 @@ const styles = StyleSheet.create({
   ust: { flexDirection: 'row', alignItems: 'center', gap: bosluk.xs, marginTop: bosluk.xs },
   dolapHap: { marginTop: bosluk.xs },
   tarih: { ...yazi.kucuk, color: renk.metinIkincil, textTransform: 'capitalize' },
-  selam: { ...yazi.baslik1, color: renk.metin },
+  selam: { ...yazi.baslik1, fontSize: 22, lineHeight: 30, letterSpacing: -0.5, color: renk.metin },
+  adEkle: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start' },
+  adEkleYazi: { ...yazi.kucuk, fontWeight: '700', color: renk.orman, flexShrink: 1 },
 
   hero: {
     backgroundColor: renk.orman,
@@ -448,16 +486,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  anaEylemYazi: { ...yazi.baslik2, color: renk.orman },
+  anaEylemYazi: { ...yazi.baslik2, fontSize: 19, color: renk.orman },
   ikincilEylemler: { flex: 1, gap: bosluk.sm },
   kucukEylem: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: bosluk.sm,
+    gap: bosluk.xs,
     backgroundColor: renk.beyaz,
     borderRadius: kose.lg,
-    paddingHorizontal: bosluk.md,
+    paddingHorizontal: bosluk.sm,
     minHeight: 60,
     ...golge.yumusak,
   },
@@ -469,6 +507,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  alisveris: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.sm,
+    backgroundColor: renk.beyaz,
+    borderRadius: kose.lg,
+    paddingHorizontal: bosluk.sm,
+    paddingVertical: bosluk.sm,
+    minHeight: 64,
+    ...golge.yumusak,
+  },
+  alisverisBaslik: { fontSize: 15, fontWeight: '700', color: renk.metin },
+  alisverisYazi: { fontSize: 12, lineHeight: 17, color: renk.metinIkincil },
   kucukEylemYazi: { flex: 1, fontSize: 14, fontWeight: '700', color: renk.metin },
 
   sakin: {

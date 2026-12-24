@@ -66,7 +66,7 @@ export function DolapGecisi({ ton = 'acik' }: Props) {
           <Ikon ad={satirIkon} boyut={22} renk={renk.orman} />
         </View>
         <View style={styles.esnek}>
-          <Text style={styles.satirAd} numberOfLines={1}>{ad}</Text>
+          <Text style={styles.satirAd} numberOfLines={2}>{ad}</Text>
           <Text style={styles.satirAlt}>{alt}</Text>
         </View>
         <View style={[styles.radyo, secili && styles.radyoSecili]}>
@@ -80,7 +80,7 @@ export function DolapGecisi({ ton = 'acik' }: Props) {
     <>
       <Basilabilir
         onPress={() => setAcik(true)}
-        olcek={0.96}
+        olcek={0.98}
         style={[styles.hap, koyu ? styles.hapKoyu : styles.hapAcik]}
         accessibilityLabel={`Aktif dolap: ${baslik}`}
         accessibilityHint="Dolap değiştirmek için dokun">
@@ -100,7 +100,7 @@ export function DolapGecisi({ ton = 'acik' }: Props) {
           style={styles.alt}
           pointerEvents="box-none">
           <Animated.View
-            entering={SlideInDown.springify().damping(18)}
+            entering={SlideInDown.duration(240)}
             style={[styles.sayfa, { paddingBottom: insets.bottom + bosluk.md }]}
             accessibilityViewIsModal>
             <View style={styles.tutamac} />

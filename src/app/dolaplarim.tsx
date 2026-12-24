@@ -1,7 +1,7 @@
 // Girişten sonra açılan dolap seçimi. Kullanıcı hangi dolaba bakacağını seçer.
 import { useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DolapFormu } from '@/components/dolap-formu';
@@ -11,7 +11,7 @@ import { ozetMetni, useDolapOzetleri } from '@/hooks/use-dolap-ozetleri';
 import { Basilabilir, IkonButon } from '@/tasarim/bilesenler';
 import { Ikon, type IkonAdi } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
-import { dolapIkonAdi } from '@/utils/profil-modeli';
+import { dolapIkonAdi, selamlamaAdi } from '@/utils/profil-modeli';
 
 type Oge =
   | { tip: 'dolap'; id: string; ad: string; ikon: IkonAdi; alt: string; acil: number }
@@ -38,7 +38,7 @@ export default function DolaplarimEkrani() {
     { tip: 'ekle', id: 'ekle' },
   ];
 
-  const ad = aktifProfil.ad.split(' ')[0];
+  const ad = selamlamaAdi(aktifProfil.ad, dolaplar);
 
   return (
     <SafeAreaView style={styles.ekran} edges={['top', 'left', 'right', 'bottom']}>
@@ -51,10 +51,10 @@ export default function DolaplarimEkrani() {
           contentContainerStyle={styles.icerik}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={
-            <Animated.View entering={FadeInDown.duration(400)} style={styles.ust}>
+            <Animated.View entering={FadeIn.duration(240)} style={styles.ust}>
               <ProfilRozeti profil={aktifProfil} boyut={48} />
               <View style={styles.esnek}>
-                <Text style={styles.selam}>Merhaba, {ad}</Text>
+                <Text style={styles.selam}>{ad ? `Merhaba, ${ad}` : 'Merhaba'}</Text>
                 <Text style={styles.baslik} accessibilityRole="header">
                   Hangi dolaba bakalım?
                 </Text>
@@ -63,7 +63,7 @@ export default function DolaplarimEkrani() {
             </Animated.View>
           }
           renderItem={({ item, index }) => (
-            <Animated.View entering={FadeInDown.duration(380).delay(80 + index * 60)} style={styles.hucre}>
+            <Animated.View entering={FadeIn.duration(240).delay(Math.min(index, 6) * 30)} style={styles.hucre}>
               {item.tip === 'ekle' ? (
                 <Basilabilir
                   onPress={() => setFormAcik(true)}
@@ -84,7 +84,7 @@ export default function DolaplarimEkrani() {
                   <View style={[styles.ikonDaire, item.tip === 'tumu' && { backgroundColor: renk.ormanAcik }]}>
                     <Ikon ad={item.ikon} boyut={26} renk={item.tip === 'tumu' ? renk.metinTers : renk.orman} />
                   </View>
-                  <Text style={[styles.kartAd, item.tip === 'tumu' && styles.tersYazi]} numberOfLines={2}>
+                  <Text style={[styles.kartAd, item.tip === 'tumu' && styles.tersYazi]} numberOfLines={3}>
                     {item.ad}
                   </Text>
                   <View style={styles.altSatir}>
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   icerik: { padding: bosluk.sayfa, gap: bosluk.sm, paddingBottom: 48 },
   ust: { flexDirection: 'row', alignItems: 'center', gap: bosluk.sm, marginBottom: bosluk.lg },
   selam: { ...yazi.kucuk, color: renk.metinIkincil },
-  baslik: { ...yazi.baslik2, color: renk.metin },
+  baslik: { ...yazi.baslik2, fontSize: 20, color: renk.metin },
   sutun: { gap: bosluk.sm },
   hucre: { flex: 1 },
   kart: {

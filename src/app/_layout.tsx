@@ -68,9 +68,10 @@ function AktifHesap() {
             options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: true }}
           />
           <Stack.Screen name="urun/[id]" />
-          <Stack.Screen name="alisveris" />
+          <Stack.Screen name="istatistik" />
           <Stack.Screen name="israf-kocu" />
           <Stack.Screen name="hesabim" />
+          <Stack.Screen name="fotograf-kaynaklari" />
         </Stack.Protected>
       </Stack>
     </UygulamaProvider>

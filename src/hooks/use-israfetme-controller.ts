@@ -31,11 +31,12 @@ import {
 } from '@/utils/urun-veri-modeli';
 import { urununDolapId } from '@/utils/profil-modeli';
 import {
+  eskiPaylasimlariSil,
   yedekDosyasiSec,
   yedekOlustur,
   type YedekDolabi,
 } from '@/utils/yedekleme';
-import { gunSonrasi, ONERILEN_RAF_OMRU } from '@/utils/form-yardimcilari';
+import { tahminiTarih } from '@/utils/form-yardimcilari';
 
 export function useIsrafetmeController() {
   const {
@@ -54,6 +55,7 @@ export function useIsrafetmeController() {
     dolapFiltresi,
     setDolapFiltresi,
     dolaplariIceAktar,
+    yedekKimlikleri,
   } = useProfil();
   const STORAGE_KEY = aktifProfil.veriAnahtari;
   const ALISVERIS_STORAGE_KEY = aktifProfil.alisverisAnahtari;
@@ -76,8 +78,8 @@ const [barkodAraniyor, setBarkodAraniyor] =
   useState(false);
 const [sonOkunanBarkod, setSonOkunanBarkod] =
   useState('');
-// Barkoddan önerilen son tüketim tarihi (GG.AA.YYYY). Kullanıcı değiştirene kadar uyarı gösterilir.
-const [onerilenTarih, setOnerilenTarih] = useState<string | null>(null);
+// Tarih kategoriye göre mi tahmin edildi? Kullanıcı tarih girince kapanır.
+const [tarihTahmini, setTarihTahmini] = useState(false);
   const [tarih, setTarih] = useState('');
   const [kategori, setKategori] = useState<Kategori>('Diğer');
   const [miktar, setMiktar] = useState('1');
@@ -117,11 +119,40 @@ const [yedeklemeMesgul, setYedeklemeMesgul] = useState(false);
     useState<string | null>(null);
   const [duzenlemeAdi, setDuzenlemeAdi] = useState('');
   const [duzenlemeTarihi, setDuzenlemeTarihi] = useState('');
+  const [duzenlemeTahmini, setDuzenlemeTahmini] = useState(false);
   const [duzenlemeKategorisi, setDuzenlemeKategorisi] =
     useState<Kategori>('Diğer');
   const [duzenlemeMiktari, setDuzenlemeMiktari] = useState('1');
   const [duzenlemeBirimi, setDuzenlemeBirimi] =
     useState<Birim>('Adet');
+  // Tarihi kullanıcı girdiyse tahmin değildir; tahmin açıkken kategori değişirse yenilenir.
+  const tarihGir = (yeni: string) => {
+    setTarih(yeni);
+    setTarihTahmini(false);
+  };
+  const tarihBilinmiyor = (secili: boolean) => {
+    setTarih(secili ? tahminiTarih(kategori) : '');
+    setTarihTahmini(secili);
+  };
+  const kategoriSec = (yeni: Kategori) => {
+    setKategori(yeni);
+    if (tarihTahmini) setTarih(tahminiTarih(yeni));
+  };
+  // Düzenlemede tahmin bugünden değil, ürünün eklendiği günden başlar.
+  const duzenlemeTahminiHesapla = (yeniKategori: Kategori) =>
+    tahminiTarih(yeniKategori, veriler.urunler.find((u) => u.id === duzenlenenUrunId)?.eklenmeTarihi);
+  const duzenlemeTarihiGir = (yeni: string) => {
+    setDuzenlemeTarihi(yeni);
+    setDuzenlemeTahmini(false);
+  };
+  const duzenlemeTarihiBilinmiyor = (secili: boolean) => {
+    setDuzenlemeTarihi(secili ? duzenlemeTahminiHesapla(duzenlemeKategorisi) : '');
+    setDuzenlemeTahmini(secili);
+  };
+  const duzenlemeKategorisiSec = (yeni: Kategori) => {
+    setDuzenlemeKategorisi(yeni);
+    if (duzenlemeTahmini && yeni !== duzenlemeKategorisi) setDuzenlemeTarihi(duzenlemeTahminiHesapla(yeni));
+  };
   // Ekranlar seçili dolabın kayıtlarını gösterir.
   const aktifDolapVerisi = useAktifDolap();
   const urunler = aktifDolapVerisi.urunler;
@@ -244,10 +275,21 @@ const yedegiPaylas = async () => {
 
 // Doğrulanan yedeği uygulamaya uygular.
 const yedekVerileriniUygula = async (
-  yeniVeriler: UygulamaVerisi,
+  yedekVerileri: UygulamaVerisi,
   yeniAlisverisKaydi: string | null,
-  yedekDolaplari: YedekDolabi[] = []
+  yedektekiDolaplar: YedekDolabi[] = []
 ) => {
+  // Yedek bu telefondaki başka bir hesaptan alınmış olabilir; ürünler kendi dolabında kalsın.
+  const kimlikler = yedekKimlikleri(yedektekiDolaplar);
+  const uyarla = <T extends { dolapId?: string }>(kayit: T): T =>
+    kayit.dolapId ? { ...kayit, dolapId: kimlikler.get(kayit.dolapId) ?? kayit.dolapId } : kayit;
+  const yeniVeriler: UygulamaVerisi = {
+    urunler: yedekVerileri.urunler.map(uyarla),
+    gecmis: yedekVerileri.gecmis.map(uyarla),
+    satinAlmalar: yedekVerileri.satinAlmalar.map(uyarla),
+  };
+  const yedekDolaplari = yedektekiDolaplar.map((d) => ({ ...d, id: kimlikler.get(d.id) ?? d.id }));
+
   setYedeklemeMesgul(true);
 
   try {
@@ -482,6 +524,7 @@ const satirlar = filtrelenmisGecmis.map((kayit) => {
       `israfetme-gecmis-${Date.now()}.csv`
     );
 
+    eskiPaylasimlariSil();
     dosya.create();
     await dosya.write(csvIcerigi);
 
@@ -532,10 +575,9 @@ const barkodIsle = async (barkod: string) => {
     // tarih boşsa kategoriye göre düzenlenebilir bir öneri yaz.
     const oneriKategorisi = bulunanUrun.kategori ?? kategori;
     let tarihOnerildi = false;
-    if (tarih.trim() === '') {
-      const oneri = gunSonrasi(ONERILEN_RAF_OMRU[oneriKategorisi]);
-      setTarih(oneri);
-      setOnerilenTarih(oneri);
+    if (tarih.trim() === '' || tarihTahmini) {
+      setTarih(tahminiTarih(oneriKategorisi));
+      setTarihTahmini(true);
       tarihOnerildi = true;
     }
 
@@ -608,12 +650,14 @@ const barkodIsle = async (barkod: string) => {
       miktar: duzenliMiktar,
       birim,
       eklenmeTarihi: new Date().toISOString(),
+      tarihTahmini: tarihTahmini || undefined,
       dolapId: eklenecekDolapId || undefined,
     };
     const satinAlma: SatinAlmaKaydi | null = satinAlindi && duzenliSatinAlmaTarihi ? {
       id: yeniId(), urunId: yeniUrun.id, ad: temizAd, kategori,
       miktar: duzenliMiktar, birim, satinAlmaTarihi: duzenliSatinAlmaTarihi,
       sonTarih: duzenliTarih, toplamFiyat: fiyat,
+      tarihTahmini: tarihTahmini || undefined,
       dolapId: eklenecekDolapId || undefined,
     } : null;
     setVeriler((onceki) => ({
@@ -629,7 +673,7 @@ const barkodIsle = async (barkod: string) => {
     setSatinAlmaFiyati('');
     setSatinAlindi(false);
     setSecilenDolapId('');
-    setOnerilenTarih(null);
+    setTarihTahmini(false);
     return true;
   };
 
@@ -812,6 +856,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setDuzenlenenUrunId(urun.id);
     setDuzenlemeAdi(urun.ad);
     setDuzenlemeTarihi(tarihiGoster(urun.sonTarih));
+    setDuzenlemeTahmini(urun.tarihTahmini === true);
     setDuzenlemeKategorisi(urun.kategori);
     setDuzenlemeMiktari(miktariGoster(urun.miktar));
     setDuzenlemeBirimi(urun.birim);
@@ -822,6 +867,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setDuzenlenenUrunId(null);
     setDuzenlemeAdi('');
     setDuzenlemeTarihi('');
+    setDuzenlemeTahmini(false);
     setDuzenlemeKategorisi('Diğer');
     setDuzenlemeMiktari('1');
     setDuzenlemeBirimi('Adet');
@@ -856,6 +902,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
               ...urun,
               ad: temizAd,
               sonTarih: yeniTarih,
+              tarihTahmini: duzenlemeTahmini || undefined,
               kategori: duzenlemeKategorisi,
               miktar: yeniMiktar,
               birim: duzenlemeBirimi,
@@ -881,6 +928,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     dolapIdBul,
     dolabiBosalt,
     gecmisKaydiSil,
+    gecmisKayitlariniSil,
     gecmisiTemizle,
     veriler,
     setVeriler,
@@ -894,11 +942,12 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setBarkodAcik,
     barkodAraniyor,
     sonOkunanBarkod,
-    onerilenTarih,
+    tarihTahmini,
+    tarihBilinmiyor,
     tarih,
-    setTarih,
+    setTarih: tarihGir,
     kategori,
-    setKategori,
+    setKategori: kategoriSec,
     miktar,
     setMiktar,
     birim,
@@ -935,9 +984,11 @@ const yeniGecmisKaydi: GecmisKaydi = {
     duzenlemeAdi,
     setDuzenlemeAdi,
     duzenlemeTarihi,
-    setDuzenlemeTarihi,
+    setDuzenlemeTarihi: duzenlemeTarihiGir,
+    duzenlemeTahmini,
+    duzenlemeTarihiBilinmiyor,
     duzenlemeKategorisi,
-    setDuzenlemeKategorisi,
+    setDuzenlemeKategorisi: duzenlemeKategorisiSec,
     duzenlemeMiktari,
     setDuzenlemeMiktari,
     duzenlemeBirimi,

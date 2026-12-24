@@ -10,6 +10,7 @@ export const KATEGORILER = [
   'Diğer',
 ] as const;
 export const BIRIMLER = ['Adet', 'kg', 'g', 'L', 'mL'] as const;
+const EN_BUYUK_MIKTAR = 1000000;
 export type Kategori = (typeof KATEGORILER)[number];
 export type Birim = (typeof BIRIMLER)[number];
 export type Urun = {
@@ -20,6 +21,8 @@ export type Urun = {
   miktar: number;
   birim: Birim;
   eklenmeTarihi?: string;
+  // Kullanıcı tarihi bilmiyorsa sonTarih kategoriye göre tahmindir. Yoksa tarih kullanıcınındır.
+  tarihTahmini?: true;
   // Ürünün bulunduğu dolap. Yoksa profilin varsayılan dolabı.
   dolapId?: string;
 };
@@ -62,6 +65,7 @@ export type SatinAlmaKaydi = {
   birim: Birim;
   satinAlmaTarihi: string; // YYYY-MM-DD
   sonTarih: string;
+  tarihTahmini?: true;
   toplamFiyat?: number; // TL; yoksa bilinmiyor
   dolapId?: string;
 };
@@ -69,37 +73,6 @@ export type UygulamaVerisi = {
   urunler: Urun[];
   gecmis: GecmisKaydi[];
   satinAlmalar: SatinAlmaKaydi[];
-};
-export type DurumTuru =
-  | 'gecmis'
-  | 'yaklasan'
-  | 'normal'
-  | 'gecersiz';
-export const DURUM_RENKLERI = {
-  gecmis: {
-    arkaPlan: '#FFF0EF',
-    kenar: '#F5C4C0',
-    metin: '#B42318',
-    etiket: '#FDE0DD',
-  },
-  yaklasan: {
-    arkaPlan: '#FFF5E6',
-    kenar: '#F4D1A2',
-    metin: '#A56112',
-    etiket: '#FFE5BC',
-  },
-  normal: {
-    arkaPlan: '#EDF8EE',
-    kenar: '#B9DEC3',
-    metin: '#247A43',
-    etiket: '#D7EFDC',
-  },
-  gecersiz: {
-    arkaPlan: '#F2F2F2',
-    kenar: '#CCCCCC',
-    metin: '#666666',
-    etiket: '#E5E5E5',
-  },
 };
 // Benzersiz kayıt kimliği oluşturur.
 export function yeniId(): string {
@@ -143,6 +116,10 @@ export function tarihiDuzenle(giris: string): string | null {
 export function tarihiGoster(tarih: string): string {
   return tarih.split('-').reverse().join('.');
 }
+// Tahmini tarih kullanıcının girdiği tarihle karışmasın diye açıkça belirtilir.
+export function sonTarihMetni(urun: Pick<Urun, 'sonTarih' | 'tarihTahmini'>): string {
+  return `${urun.tarihTahmini ? 'Tahmini ' : ''}${tarihiGoster(urun.sonTarih)}`;
+}
 // Son tüketim tarihine kalan gün sayısı
 export function kalanGun(tarih: string): number | null {
   const eslesme = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tarih);
@@ -168,55 +145,15 @@ export function kalanGun(tarih: string): number | null {
     (hedef.getTime() - bugunUTC) / (24 * 60 * 60 * 1000)
   );
 }
-// Tarih durumunu belirler.
-export function durumBilgisi(tarih: string): {
-  metin: string;
-  tur: DurumTuru;
-  etiket: string;
-} {
-  const gun = kalanGun(tarih);
-  if (gun === null) {
-    return {
-      metin: 'Geçersiz tarih',
-      tur: 'gecersiz',
-      etiket: 'Kontrol gerekli',
-    };
-  }
-  if (gun < 0) {
-    return {
-      metin: `Son tüketim tarihi ${Math.abs(gun)} gün önce geçti`,
-      tur: 'gecmis',
-      etiket: 'Tarihi geçmiş',
-    };
-  }
-  if (gun === 0) {
-    return {
-      metin: 'Bugün son gün!',
-      tur: 'yaklasan',
-      etiket: 'Bugün son gün',
-    };
-  }
-  if (gun <= 3) {
-    return {
-      metin: `${gun} gün kaldı`,
-      tur: 'yaklasan',
-      etiket: 'Yaklaşıyor',
-    };
-  }
-  return {
-    metin: `${gun} gün kaldı`,
-    tur: 'normal',
-    etiket: 'Süresi var',
-  };
-}
 // Kullanıcının girdiği miktarı doğrular.
 export function miktariDuzenle(giris: string): number | null {
   const metin = giris.trim().replace(',', '.');
   if (!/^\d+(\.\d+)?$/.test(metin)) {
     return null;
   }
-  const sayi = Number(metin);
-  if (!Number.isFinite(sayi) || sayi <= 0) {
+  // Stok hesapları 6 ondalık basamakla yapılır.
+  const sayi = Math.round(Number(metin) * 1000000) / 1000000;
+  if (!Number.isFinite(sayi) || sayi <= 0 || sayi > EN_BUYUK_MIKTAR) {
     return null;
   }
   return sayi;
@@ -273,6 +210,7 @@ export function kayitlariDuzenle(veri: unknown): Urun[] {
         Number.isFinite(Date.parse(urun.eklenmeTarihi))
           ? urun.eklenmeTarihi
           : undefined,
+      tarihTahmini: urun.tarihTahmini === true ? true : undefined,
       dolapId:
         typeof urun.dolapId === 'string' && urun.dolapId.length > 0
           ? urun.dolapId
@@ -338,6 +276,7 @@ export function satinAlmalariDuzenle(veri: unknown): SatinAlmaKaydi[] {
     return { id: n.id, urunId: n.urunId, ad: n.ad,
       satinAlmaTarihi: n.satinAlmaTarihi, sonTarih: n.sonTarih,
       miktar: n.miktar, birim, kategori,
+      tarihTahmini: n.tarihTahmini === true ? true : undefined,
       toplamFiyat: n.toplamFiyat as number | undefined,
       dolapId: typeof n.dolapId === 'string' && n.dolapId.length > 0 ? n.dolapId : undefined };
   });

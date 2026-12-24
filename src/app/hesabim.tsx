@@ -2,7 +2,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 
 import { DolapFormu } from '@/components/dolap-formu';
 import { ProfilRozeti } from '@/components/profil-rozeti';
@@ -19,7 +19,7 @@ import {
 } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
-import { PROFIL_ADI_SINIRI, PROFIL_RENKLERI, dolapIkonAdi, type Dolap } from '@/utils/profil-modeli';
+import { PROFIL_ADI_SINIRI, PROFIL_RENKLERI, dolapIkonAdi, selamlamaAdi, type Dolap } from '@/utils/profil-modeli';
 
 export default function HesabimEkrani() {
   const router = useRouter();
@@ -59,14 +59,18 @@ export default function HesabimEkrani() {
     setPinHatasi(undefined);
   };
 
-  const pinKaydet = (kaldir: boolean) => {
+  const pinKaydet = async (kaldir: boolean) => {
     if (!kaldir && yeniPin !== yeniPinTekrar) {
       setPinHatasi('Yeni PIN\'ler aynı değil.');
       return;
     }
-    const sonuc = pinDegistir(mevcutPin, kaldir ? null : yeniPin);
+    const sonuc = await pinDegistir(mevcutPin, kaldir ? null : yeniPin);
     if (!sonuc.basarili) {
-      setPinHatasi(sonuc.hata);
+      setPinHatasi(
+        sonuc.kilitBitis
+          ? `${sonuc.hata} ${Math.ceil((sonuc.kilitBitis - Date.now()) / 1000)} saniye sonra tekrar dene.`
+          : sonuc.hata
+      );
       return;
     }
     pinFormunuKapat();
@@ -118,7 +122,7 @@ export default function HesabimEkrani() {
       />
 
       {/* Profil kartı */}
-      <Animated.View entering={FadeInDown.duration(380)} style={styles.kart}>
+      <Animated.View entering={FadeIn.duration(240)} style={styles.kart}>
         <View style={styles.profilUst}>
           <ProfilRozeti profil={{ ad: ad || aktifProfil.ad, renk: renkSecimi }} boyut={56} />
           <View style={styles.esnek}>
@@ -127,13 +131,20 @@ export default function HesabimEkrani() {
           </View>
         </View>
         <GirdiAlani
-          etiket="Görünen ad"
+          etiket="Adın"
           ikon="kisi"
+          placeholder="Örn: Mustafa"
+          autoCapitalize="words"
           value={ad}
           onChangeText={setAd}
           maxLength={PROFIL_ADI_SINIRI}
           hata={adKullanilmis ? 'Bu adla başka bir hesap var.' : undefined}
         />
+        <Text style={styles.alt}>
+          {selamlamaAdi(ad, dolaplar)
+            ? 'Uygulama sana bu adla seslenir. Dolap adlarını aşağıdan değiştirebilirsin.'
+            : 'Buraya dolabın değil, kendi adını yaz. Adını değiştirince kayıtların silinmez.'}
+        </Text>
         <View style={styles.renkler} accessibilityRole="radiogroup" accessibilityLabel="Hesap rengi">
           {PROFIL_RENKLERI.map((r) => (
             <Basilabilir
@@ -155,7 +166,7 @@ export default function HesabimEkrani() {
 
       {/* PIN */}
       <BolumBasligi baslik="Giriş PIN'i" />
-      <Animated.View layout={LinearTransition} style={styles.kart}>
+      <Animated.View layout={LinearTransition.duration(200)} style={styles.kart}>
         {!pinFormu ? (
           <View style={styles.satir}>
             <View style={styles.satirIkon}>
@@ -201,10 +212,10 @@ export default function HesabimEkrani() {
             />
             <View style={styles.butonlar}>
               <Buton baslik="Vazgeç" tur="hayalet" kucuk onPress={pinFormunuKapat} style={styles.esnek} />
-              <Buton baslik="Kaydet" ikon="onay" kucuk onPress={() => pinKaydet(false)} style={styles.esnek} />
+              <Buton baslik="Kaydet" ikon="onay" kucuk onPress={() => { void pinKaydet(false); }} style={styles.esnek} />
             </View>
             {aktifProfil.pin && (
-              <Buton baslik="PIN'i kaldır" tur="tehlike" kucuk onPress={() => pinKaydet(true)} />
+              <Buton baslik="PIN'i kaldır" tur="tehlike" kucuk onPress={() => { void pinKaydet(true); }} />
             )}
           </View>
         )}
@@ -216,7 +227,7 @@ export default function HesabimEkrani() {
         sayi={dolaplar.length}
         eylem={!dolapFormu ? { etiket: 'Yeni dolap', onPress: () => setDolapFormu(true) } : undefined}
       />
-      <Animated.View layout={LinearTransition} style={styles.kart}>
+      <Animated.View layout={LinearTransition.duration(200)} style={styles.kart}>
         {dolaplar.map((d) =>
           duzenlenenDolap?.id === d.id ? (
             <View key={d.id} style={styles.form}>
@@ -228,7 +239,7 @@ export default function HesabimEkrani() {
                 <Ikon ad={dolapIkonAdi(d.tur)} boyut={20} renk={renk.orman} />
               </View>
               <View style={styles.esnek}>
-                <Text style={styles.satirBaslik} numberOfLines={1}>{d.ad}</Text>
+                <Text style={styles.satirBaslik} numberOfLines={2}>{d.ad}</Text>
                 <Text style={styles.alt}>
                   {ozetMetni(ozetler.get(d.id))}
                   {d.id === varsayilanDolapId ? ' · Varsayılan' : ''}
