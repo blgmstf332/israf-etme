@@ -49,6 +49,18 @@ const IKONLAR = {
   kutlama: { ios: 'party.popper.fill', android: 'celebration' },
   trendYukari: { ios: 'chart.line.uptrend.xyaxis', android: 'trending_up' },
   filtre: { ios: 'line.3.horizontal.decrease', android: 'filter_list' },
+  // Hesap ve dolaplar
+  kisi: { ios: 'person.crop.circle.fill', android: 'account_circle' },
+  kisiEkle: { ios: 'person.badge.plus', android: 'person_add' },
+  cikis: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
+  degistir: { ios: 'arrow.left.arrow.right', android: 'swap_horiz' },
+  asagi: { ios: 'chevron.down', android: 'expand_more' },
+  buzdolabi: { ios: 'refrigerator.fill', android: 'kitchen' },
+  dondurucu: { ios: 'snowflake', android: 'ac_unit' },
+  kiler: { ios: 'cabinet.fill', android: 'shelves' },
+  izgara: { ios: 'square.grid.2x2.fill', android: 'grid_view' },
+  goz: { ios: 'eye.fill', android: 'visibility' },
+  gozKapali: { ios: 'eye.slash.fill', android: 'visibility_off' },
   // Kategoriler
   sut: { ios: 'drop.fill', android: 'local_drink' },
   sebze: { ios: 'carrot.fill', android: 'nutrition' },

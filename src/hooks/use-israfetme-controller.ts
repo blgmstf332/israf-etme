@@ -6,11 +6,12 @@ import Storage from 'expo-sqlite/kv-store';
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
+import { useProfil } from '@/context/profil-context';
+import { useAktifDolap } from '@/hooks/use-aktif-dolap';
 import { useUygulama } from '@/context/uygulama-context';
 import { barkoddanUrunBul } from '@/services/barkod-servisi';
 import {
   ISRAF_NEDENLERI,
-  STORAGE_KEY,
   islemTarihiniGoster,
   kalanGun,
   miktariDuzenle,
@@ -28,10 +29,11 @@ import {
   type Urun,
   type UygulamaVerisi,
 } from '@/utils/urun-veri-modeli';
+import { urununDolapId } from '@/utils/profil-modeli';
 import {
-  ALISVERIS_STORAGE_KEY,
   yedekDosyasiSec,
   yedekOlustur,
+  type YedekDolabi,
 } from '@/utils/yedekleme';
 import { gunSonrasi, ONERILEN_RAF_OMRU } from '@/utils/form-yardimcilari';
 
@@ -45,6 +47,27 @@ export function useIsrafetmeController() {
   alisverisRevizyonu,
   setAlisverisRevizyonu,
 } = useUygulama();
+  const {
+    aktifProfil,
+    dolaplar,
+    varsayilanDolapId,
+    dolapFiltresi,
+    setDolapFiltresi,
+    dolaplariIceAktar,
+  } = useProfil();
+  const STORAGE_KEY = aktifProfil.veriAnahtari;
+  const ALISVERIS_STORAGE_KEY = aktifProfil.alisverisAnahtari;
+  // Yeni ürünün ekleneceği dolap (boşsa varsayılan dolap).
+  const [secilenDolapId, setSecilenDolapId] = useState('');
+  const eklenecekDolapId =
+    secilenDolapId && dolaplar.some((d) => d.id === secilenDolapId)
+      ? secilenDolapId
+      : dolapFiltresi !== 'tumu'
+        ? dolapFiltresi
+        : varsayilanDolapId;
+  const [duzenlemeDolapId, setDuzenlemeDolapId] = useState('');
+  const dolapIdBul = (urun: { dolapId?: string }) =>
+    urununDolapId(urun, dolaplar, varsayilanDolapId);
   // Ürün ekleme alanları
   const [urunAdi, setUrunAdi] = useState('');
   // 24. AŞAMA: Barkod okuma
@@ -99,8 +122,10 @@ const [yedeklemeMesgul, setYedeklemeMesgul] = useState(false);
   const [duzenlemeMiktari, setDuzenlemeMiktari] = useState('1');
   const [duzenlemeBirimi, setDuzenlemeBirimi] =
     useState<Birim>('Adet');
-  const urunler = veriler.urunler;
-  const gecmis = veriler.gecmis;
+  // Ekranlar seçili dolabın kayıtlarını gösterir.
+  const aktifDolapVerisi = useAktifDolap();
+  const urunler = aktifDolapVerisi.urunler;
+  const gecmis = aktifDolapVerisi.gecmis;
   // Ürünleri son tüketim tarihine göre sırala.
     const siraliUrunler = [...urunler].sort((a, b) => {
     const gunA = kalanGun(a.sonTarih);
@@ -201,7 +226,10 @@ const yedegiPaylas = async () => {
     // Önce bekleyen SQLite yazmalarının bitmesini bekle.
     await kayitSirasi.current;
 
-    await yedekOlustur(veriler);
+    await yedekOlustur(veriler, ALISVERIS_STORAGE_KEY, {
+      ad: aktifProfil.ad,
+      dolaplar: dolaplar.map(({ id, ad, tur }) => ({ id, ad, tur })),
+    });
   } catch (hata) {
     console.error('Yedekleme hatası:', hata);
 
@@ -217,7 +245,8 @@ const yedegiPaylas = async () => {
 // Doğrulanan yedeği uygulamaya uygular.
 const yedekVerileriniUygula = async (
   yeniVeriler: UygulamaVerisi,
-  yeniAlisverisKaydi: string | null
+  yeniAlisverisKaydi: string | null,
+  yedekDolaplari: YedekDolabi[] = []
 ) => {
   setYedeklemeMesgul(true);
 
@@ -273,6 +302,9 @@ const yedekVerileriniUygula = async (
 
       throw yazmaHatasi;
     }
+
+    // Yedekteki dolap adlarını koru; eksik dolaplar eklenir.
+    await dolaplariIceAktar(yedekDolaplari);
 
     // Kalıcı kayıtlar başarılıysa ekranı da güncelle.
     setVeriler(yeniVeriler);
@@ -344,7 +376,8 @@ const yedektenGeriYukle = async () => {
           onPress: () => {
             void yedekVerileriniUygula(
               dogrulananVeriler,
-              secilenYedek.alisverisKaydi
+              secilenYedek.alisverisKaydi,
+              secilenYedek.dolaplar
             );
           },
         },
@@ -575,11 +608,13 @@ const barkodIsle = async (barkod: string) => {
       miktar: duzenliMiktar,
       birim,
       eklenmeTarihi: new Date().toISOString(),
+      dolapId: eklenecekDolapId || undefined,
     };
     const satinAlma: SatinAlmaKaydi | null = satinAlindi && duzenliSatinAlmaTarihi ? {
       id: yeniId(), urunId: yeniUrun.id, ad: temizAd, kategori,
       miktar: duzenliMiktar, birim, satinAlmaTarihi: duzenliSatinAlmaTarihi,
       sonTarih: duzenliTarih, toplamFiyat: fiyat,
+      dolapId: eklenecekDolapId || undefined,
     } : null;
     setVeriler((onceki) => ({
       ...onceki,
@@ -593,6 +628,7 @@ const barkodIsle = async (barkod: string) => {
     setBirim('Adet');
     setSatinAlmaFiyati('');
     setSatinAlindi(false);
+    setSecilenDolapId('');
     setOnerilenTarih(null);
     return true;
   };
@@ -622,6 +658,63 @@ const barkodIsle = async (barkod: string) => {
       ]
     );
   };
+  // Seçili dolabı boşaltır (tüm dolaplar seçiliyse hepsini).
+  // İşlem geçmişine dokunmaz; yeniden alışverişe başlamak içindir.
+  const dolabiBosalt = () => {
+    const silinecek = new Set(urunler.map((u) => u.id));
+    if (silinecek.size === 0) return;
+    const yer = aktifDolapVerisi.aktifDolap?.ad ?? 'Tüm dolaplar';
+    Alert.alert(
+      'Dolabı boşalt',
+      `${yer} içindeki ${silinecek.size} ürün silinecek. ` +
+        'Tüketildi/israf geçmişin ve istatistiklerin değişmez. Bu işlem geri alınamaz.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Boşalt',
+          style: 'destructive',
+          onPress: () => {
+            setVeriler((onceki) => ({
+              ...onceki,
+              urunler: onceki.urunler.filter((u) => !silinecek.has(u.id)),
+            }));
+          },
+        },
+      ]
+    );
+  };
+
+  // Geçmişten kayıt siler. Stoktaki ürünler etkilenmez.
+  const gecmisKayitlariniSil = (kayitIdleri: string[], baslik: string) => {
+    const silinecek = new Set(kayitIdleri);
+    if (silinecek.size === 0) return;
+    Alert.alert(
+      baslik,
+      (silinecek.size === 1 ? 'Bu kayıt' : `${silinecek.size} kayıt`) +
+        ' geçmişten silinecek. İstatistikler ve İsraf Koçu önerileri bu kayıtlar olmadan hesaplanır. ' +
+        'Bu işlem geri alınamaz.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => {
+            setVeriler((onceki) => ({
+              ...onceki,
+              gecmis: onceki.gecmis.filter((k) => !silinecek.has(k.kayitId)),
+            }));
+          },
+        },
+      ]
+    );
+  };
+  const gecmisKaydiSil = (kayitId: string) => gecmisKayitlariniSil([kayitId], 'Kaydı sil');
+  const gecmisiTemizle = () =>
+    gecmisKayitlariniSil(
+      filtrelenmisGecmis.map((k) => k.kayitId),
+      filtrelenmisGecmis.length === gecmis.length ? 'Tüm geçmişi sil' : 'Listelenen kayıtları sil'
+    );
+
   // YENİ: Ürünü tüketildi veya israf edildi olarak kaydet.
  // Kullanıcı Tüketildi veya İsraf Edildi butonuna basınca
 // miktar giriş penceresini aç.
@@ -722,6 +815,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setDuzenlemeKategorisi(urun.kategori);
     setDuzenlemeMiktari(miktariGoster(urun.miktar));
     setDuzenlemeBirimi(urun.birim);
+    setDuzenlemeDolapId(dolapIdBul(urun) ?? '');
   };
   // Düzenlemeyi iptal et.
   const duzenlemeyiIptal = () => {
@@ -731,6 +825,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setDuzenlemeKategorisi('Diğer');
     setDuzenlemeMiktari('1');
     setDuzenlemeBirimi('Adet');
+    setDuzenlemeDolapId('');
   };
   // Düzenlemeyi kaydet.
   // Başarılıysa true döner.
@@ -764,6 +859,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
               kategori: duzenlemeKategorisi,
               miktar: yeniMiktar,
               birim: duzenlemeBirimi,
+              dolapId: duzenlemeDolapId || urun.dolapId,
             }
           : urun
       ),
@@ -773,6 +869,19 @@ const yeniGecmisKaydi: GecmisKaydi = {
   };
 
   return {
+    // Profil ve dolaplar
+    aktifProfil,
+    dolaplar,
+    dolapFiltresi,
+    setDolapFiltresi,
+    eklenecekDolapId,
+    setSecilenDolapId,
+    duzenlemeDolapId,
+    setDuzenlemeDolapId,
+    dolapIdBul,
+    dolabiBosalt,
+    gecmisKaydiSil,
+    gecmisiTemizle,
     veriler,
     setVeriler,
     yuklendi,
@@ -800,7 +909,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setSatinAlmaTarihi,
     satinAlmaFiyati,
     setSatinAlmaFiyati,
-    satinAlmalar: veriler.satinAlmalar,
+    satinAlmalar: aktifDolapVerisi.satinAlmalar,
     seciliIslem,
     setSeciliIslem,
     detayUrunId,

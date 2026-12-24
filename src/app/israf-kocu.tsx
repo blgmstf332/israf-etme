@@ -1,7 +1,7 @@
+import { useProfil } from '@/context/profil-context';
 import { useUygulama } from '@/context/uygulama-context';
 import { israfKocuHesapla, KOC_ESIKLERI, type AylikOzet } from '@/utils/israf-kocu';
 import { miktariGoster } from '@/utils/urun-veri-modeli';
-import { ALISVERIS_STORAGE_KEY } from '@/utils/yedekleme';
 import { useRouter } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -13,9 +13,9 @@ import { Ikon, type IkonAdi } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, tazelikRenkleri, tazelikTuru, yazi } from '@/tasarim/tema';
 
 // Alışveriş listesinden sadece ürün adlarını okur (koç listeyi değiştirmez).
-async function alisverisAdlariniOku(): Promise<string[]> {
+async function alisverisAdlariniOku(anahtar: string): Promise<string[]> {
   try {
-    const kayit = await Storage.getItem(ALISVERIS_STORAGE_KEY);
+    const kayit = await Storage.getItem(anahtar);
     if (!kayit) return [];
     const veri: unknown = JSON.parse(kayit);
     if (!Array.isArray(veri)) return [];
@@ -101,17 +101,19 @@ function AyOzeti({ ozet }: { ozet: AylikOzet }) {
 export default function IsrafKocuEkrani() {
   const router = useRouter();
   const { veriler, yuklendi, alisverisRevizyonu } = useUygulama();
+  const { aktifProfil } = useProfil();
+  const alisverisAnahtari = aktifProfil.alisverisAnahtari;
   const [alisverisAdlari, setAlisverisAdlari] = useState<string[]>([]);
 
   useEffect(() => {
     let aktif = true;
-    void alisverisAdlariniOku().then((adlar) => {
+    void alisverisAdlariniOku(alisverisAnahtari).then((adlar) => {
       if (aktif) setAlisverisAdlari(adlar);
     });
     return () => {
       aktif = false;
     };
-  }, [alisverisRevizyonu]);
+  }, [alisverisAnahtari, alisverisRevizyonu]);
 
   const koc = useMemo(
     () =>

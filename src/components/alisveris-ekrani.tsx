@@ -30,6 +30,7 @@ import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 import { gunSonrasi, HIZLI_TARIHLER, tarihMaskesi } from '@/utils/form-yardimcilari';
 
 // Alışveriş listesinin SQLite kayıt anahtarı
+// Varsayılan anahtar; profiller kendi anahtarlarını prop ile verir.
 const STORAGE_KEY = 'israfetme_alisveris_v1';
 
 const KATEGORILER = [
@@ -66,6 +67,8 @@ type Props = {
   onClose: () => void;
   stokUrunleri: { ad: string }[];
   onStogaAktar: (urun: StogaAktarilacakUrun) => void;
+  // Aktif profilin alışveriş listesi anahtarı.
+  depoAnahtari?: string;
 };
 
 function yeniId(): string {
@@ -179,6 +182,7 @@ export function AlisverisEkrani({
   onClose,
   stokUrunleri,
   onStogaAktar,
+  depoAnahtari = STORAGE_KEY,
 }: Props) {
   const [liste, setListe] = useState<AlisverisUrunu[]>([]);
   const [yuklendi, setYuklendi] = useState(false);
@@ -207,7 +211,7 @@ export function AlisverisEkrani({
 
     async function listeyiYukle() {
       try {
-        const kayit = await Storage.getItem(STORAGE_KEY);
+        const kayit = await Storage.getItem(depoAnahtari);
 
         if (!aktif) return;
 
@@ -235,7 +239,7 @@ export function AlisverisEkrani({
     return () => {
       aktif = false;
     };
-  }, []);
+  }, [depoAnahtari]);
 
   // Alışveriş listesindeki değişiklikleri SQLite'a kaydet.
   useEffect(() => {
@@ -245,7 +249,7 @@ export function AlisverisEkrani({
 
     kayitSirasi.current = kayitSirasi.current
       .catch(() => {})
-      .then(() => Storage.setItem(STORAGE_KEY, kaydedilecek));
+      .then(() => Storage.setItem(depoAnahtari, kaydedilecek));
 
     kayitSirasi.current.catch((hata) => {
       console.error('Alışveriş listesi kaydedilemedi:', hata);
@@ -254,7 +258,7 @@ export function AlisverisEkrani({
         'Alışveriş listesindeki değişiklik kaydedilemedi.'
       );
     });
-  }, [liste, yuklendi]);
+  }, [depoAnahtari, liste, yuklendi]);
 
   // Alışveriş listesine yeni ürün ekle.
   const urunEkle = () => {
