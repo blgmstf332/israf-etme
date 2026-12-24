@@ -25,7 +25,7 @@ import {
   islemTarihiniGoster,
   kalanGun,
   miktariGoster,
-  tarihiGoster,
+  sonTarihMetni,
 } from '@/utils/urun-veri-modeli';
 
 export default function UrunDetaySayfasi() {
@@ -118,6 +118,7 @@ export default function UrunDetaySayfasi() {
             <Text style={[styles.heroGun, { color: r.metin }]}>{gun === null ? '–' : Math.abs(gun)}</Text>
             <Text style={[styles.heroDurum, { color: r.metin }]}>
               {gun === null ? 'tarih geçersiz' : gun < 0 ? 'gün önce geçti' : gun === 0 ? 'bugün son gün' : 'gün kaldı'}
+              {urun.tarihTahmini && gun !== null ? ' (tahmini)' : ''}
             </Text>
           </View>
         )}
@@ -148,7 +149,12 @@ export default function UrunDetaySayfasi() {
           deger={stokUrunu ? `${miktariGoster(stokUrunu.miktar)} ${stokUrunu.birim}` : 'Stokta yok'}
         />
         <Ayirici />
-        <BilgiSatiri ikon="takvim" etiket="Son tüketim tarihi" deger={tarihiGoster(urun.sonTarih)} />
+        <BilgiSatiri ikon="takvim" etiket="Son tüketim tarihi" deger={sonTarihMetni(urun)} />
+        {urun.tarihTahmini && (
+          <Text style={styles.tahminNotu}>
+            Gerçek tarih bilinmediği için kategoriye göre tahmin edildi. Ürünün güvenle yenebileceği anlamına gelmez.
+          </Text>
+        )}
         {urun.eklenmeTarihi && (
           <>
             <Ayirici />
@@ -235,6 +241,7 @@ const styles = StyleSheet.create({
   heroDurum: { fontSize: 15, fontWeight: '700' },
   eylemler: { flexDirection: 'row', gap: bosluk.sm },
   kart: { backgroundColor: renk.beyaz, borderRadius: kose.lg, paddingHorizontal: bosluk.md, paddingVertical: bosluk.xs, ...golge.yumusak },
+  tahminNotu: { fontSize: 12, lineHeight: 17, color: renk.amberKoyu, paddingBottom: bosluk.sm },
   ozet: { flexDirection: 'row', gap: bosluk.sm },
   ozetKutu: { flex: 1, borderRadius: kose.lg, padding: bosluk.md },
   ozetSayi: { ...yazi.sayi },

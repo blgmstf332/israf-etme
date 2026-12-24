@@ -319,6 +319,8 @@ export function israfKocuHesapla(girdi: KocGirdisi): KocSonucu {
     let sktSonrasi = 0;
     let incelenen = 0;
     for (const k of israflar) {
+      // Tahmini tarih gerçek son tüketim tarihi değildir; örüntüye katılmaz.
+      if (k.tarihTahmini) continue;
       const skt = Date.parse(`${k.sonTarih}T23:59:59`);
       if (Number.isNaN(skt)) continue;
       incelenen += 1;

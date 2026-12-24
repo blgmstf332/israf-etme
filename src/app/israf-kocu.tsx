@@ -186,6 +186,7 @@ export default function IsrafKocuEkrani() {
                       <Text style={styles.urunAdi}>{o.urun.ad}</Text>
                       <Text style={styles.kucuk}>
                         {miktariGoster(o.urun.miktar)} {o.urun.birim} · {o.urun.kategori}
+                        {o.urun.tarihTahmini ? ' · tahmini tarih' : ''}
                       </Text>
                       {o.gecmisUyarisi && <Text style={styles.uyari}>{o.gecmisUyarisi}</Text>}
                     </View>

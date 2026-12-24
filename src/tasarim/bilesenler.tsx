@@ -1,5 +1,5 @@
 // İsrafEtme ortak arayüz bileşenleri. Tüm ekranlar aynı yapı taşlarını kullanır.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -476,6 +476,8 @@ export function BosDurum({
 // ---------------------------------------------------------------------------
 // Form alanı: etiket, ikon, hata metni ve odakta vurgulanan kenar.
 // ---------------------------------------------------------------------------
+export type GirdiReferansi = ComponentRef<typeof TextInput>;
+
 export function GirdiAlani({
   etiket,
   ikon,
@@ -485,6 +487,7 @@ export function GirdiAlani({
   style,
   ...props
 }: TextInputProps & {
+  ref?: Ref<GirdiReferansi>;
   etiket?: string;
   ikon?: IkonAdi;
   hata?: string;

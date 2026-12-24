@@ -33,7 +33,7 @@ import {
 } from '@/tasarim/tema';
 import { israfKocuHesapla, kocKartMesajlari, KOC_ESIKLERI } from '@/utils/israf-kocu';
 import { selamlamaAdi } from '@/utils/profil-modeli';
-import { kalanGun, tarihiGoster } from '@/utils/urun-veri-modeli';
+import { kalanGun, sonTarihMetni } from '@/utils/urun-veri-modeli';
 
 type Controller = ReturnType<typeof useIsrafetmeController>;
 
@@ -170,7 +170,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
               <View style={styles.heroSayiSatiri}>
                 <Sayac deger={ozet.oran} onEk="%" style={styles.heroSayi} />
                 <Text style={styles.heroSayiYan}>
-                  {ozet.guvenli} / {urunler.length} ürün{'\n'}güvende
+                  {ozet.guvenli} / {urunler.length} ürünün{'\n'}süresi var
                 </Text>
               </View>
               <ParcaliCubuk
@@ -247,7 +247,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
                 <Basilabilir
                   onPress={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}
                   style={styles.acilKart}
-                  accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}. Detayları aç`}>
+                  accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}${urun.tarihTahmini ? ', tahmini tarih' : ''}. Detayları aç`}>
                   <View style={[styles.acilUst, { backgroundColor: r.zemin }]}>
                     <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
                     <Text style={[styles.acilGun, { color: r.metin }]}>
@@ -260,7 +260,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
                       {urun.ad}
                     </Text>
                     <TekSatir style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</TekSatir>
-                    <Text style={styles.acilTarih}>{tarihiGoster(urun.sonTarih)}</Text>
+                    <TekSatir style={styles.acilTarih}>{sonTarihMetni(urun)}</TekSatir>
                   </View>
                 </Basilabilir>
               </Animated.View>

@@ -12,7 +12,7 @@ import {
   View
 } from 'react-native';
 
-import { planlariOlustur, type HatirlatmaUrunu as Urun, type Plan } from '@/utils/hatirlatma-plani';
+import { bildirimMetni, planlariOlustur, type HatirlatmaUrunu as Urun, type Plan } from '@/utils/hatirlatma-plani';
 import { verileriDuzenle } from '@/utils/urun-veri-modeli';
 import { Buton } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
@@ -44,7 +44,7 @@ async function tumUrunleriTopla(
       if (kayit === null) continue;
       const veri = verileriDuzenle(JSON.parse(kayit));
       for (const u of veri.urunler) {
-        sonuc.push({ id: u.id, ad: u.ad, sonTarih: u.sonTarih, etiket: kaynak.etiket });
+        sonuc.push({ id: u.id, ad: u.ad, sonTarih: u.sonTarih, tarihTahmini: u.tarihTahmini, etiket: kaynak.etiket });
       }
     } catch (hata) {
       console.error('Profil bildirimleri okunamadı:', hata);
@@ -121,22 +121,7 @@ async function planlariEsitle(
   for (const plan of hedefler.values()) {
     if (mevcutAnahtarlar.has(plan.anahtar)) continue;
 
-    let baslik = '🌿 Son tüketim tarihi yaklaşıyor';
-    let mesaj = '';
-
-    if (plan.kacGunOnce === 0) {
-      baslik = '⚠️ Bugün son gün!';
-      mesaj =
-        `${plan.urunAdi} ürününün son tüketim tarihi bugün.`;
-    } else {
-      mesaj =
-        `${plan.urunAdi} için ${plan.kacGunOnce} gün kaldı. ` +
-        'İsraf etmeden değerlendir!';
-    }
-
-    if (plan.etiket) {
-      baslik = `${plan.etiket} · ${baslik}`;
-    }
+    const { baslik, mesaj } = bildirimMetni(plan);
 
     await Notifications.scheduleNotificationAsync({
       content: {

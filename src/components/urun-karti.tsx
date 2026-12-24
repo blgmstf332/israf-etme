@@ -5,7 +5,7 @@ import { UrunGorseli } from '@/components/urun-gorseli';
 import { Basilabilir, IkonButon, TekSatir } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, tazelikRenkleri, tazelikTuru } from '@/tasarim/tema';
-import { kalanGun, miktariGoster, tarihiGoster, type Urun } from '@/utils/urun-veri-modeli';
+import { kalanGun, miktariGoster, sonTarihMetni, type Urun } from '@/utils/urun-veri-modeli';
 
 type Props = {
   urun: Urun;
@@ -53,7 +53,7 @@ export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSi
         onPress={onDetay}
         olcek={0.985}
         style={styles.ust}
-        accessibilityLabel={`${urun.ad}, ${miktariGoster(urun.miktar)} ${urun.birim}, son tüketim ${tarihiGoster(urun.sonTarih)}. Detayları aç`}>
+        accessibilityLabel={`${urun.ad}, ${miktariGoster(urun.miktar)} ${urun.birim}, son tüketim ${sonTarihMetni(urun)}. Detayları aç`}>
         <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={56} />
         <View style={styles.bilgi}>
           <Text style={styles.ad} numberOfLines={2}>
@@ -64,7 +64,7 @@ export function UrunKarti({ urun, onDetay, onTuketildi, onIsraf, onDuzenle, onSi
           </Text>
           <View style={styles.tarihSatiri}>
             <Ikon ad="takvim" boyut={13} renk={renk.metinSoluk} />
-            <Text style={styles.tarih}>{tarihiGoster(urun.sonTarih)}</Text>
+            <Text style={[styles.tarih, urun.tarihTahmini && styles.tarihTahmini]}>{sonTarihMetni(urun)}</Text>
           </View>
         </View>
         <GunBlogu gun={gun} />
@@ -121,6 +121,7 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, color: renk.metinIkincil },
   tarihSatiri: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   tarih: { fontSize: 12, color: renk.metinSoluk, fontVariant: ['tabular-nums'] },
+  tarihTahmini: { color: renk.amberKoyu, fontWeight: '700' },
   gunBlok: {
     minWidth: 64,
     paddingHorizontal: 8,

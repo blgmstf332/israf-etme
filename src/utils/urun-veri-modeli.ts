@@ -21,6 +21,8 @@ export type Urun = {
   miktar: number;
   birim: Birim;
   eklenmeTarihi?: string;
+  // Kullanıcı tarihi bilmiyorsa sonTarih kategoriye göre tahmindir. Yoksa tarih kullanıcınındır.
+  tarihTahmini?: true;
   // Ürünün bulunduğu dolap. Yoksa profilin varsayılan dolabı.
   dolapId?: string;
 };
@@ -63,6 +65,7 @@ export type SatinAlmaKaydi = {
   birim: Birim;
   satinAlmaTarihi: string; // YYYY-MM-DD
   sonTarih: string;
+  tarihTahmini?: true;
   toplamFiyat?: number; // TL; yoksa bilinmiyor
   dolapId?: string;
 };
@@ -143,6 +146,10 @@ export function tarihiDuzenle(giris: string): string | null {
 }
 export function tarihiGoster(tarih: string): string {
   return tarih.split('-').reverse().join('.');
+}
+// Tahmini tarih kullanıcının girdiği tarihle karışmasın diye açıkça belirtilir.
+export function sonTarihMetni(urun: Pick<Urun, 'sonTarih' | 'tarihTahmini'>): string {
+  return `${urun.tarihTahmini ? 'Tahmini ' : ''}${tarihiGoster(urun.sonTarih)}`;
 }
 // Son tüketim tarihine kalan gün sayısı
 export function kalanGun(tarih: string): number | null {
@@ -275,6 +282,7 @@ export function kayitlariDuzenle(veri: unknown): Urun[] {
         Number.isFinite(Date.parse(urun.eklenmeTarihi))
           ? urun.eklenmeTarihi
           : undefined,
+      tarihTahmini: urun.tarihTahmini === true ? true : undefined,
       dolapId:
         typeof urun.dolapId === 'string' && urun.dolapId.length > 0
           ? urun.dolapId
@@ -340,6 +348,7 @@ export function satinAlmalariDuzenle(veri: unknown): SatinAlmaKaydi[] {
     return { id: n.id, urunId: n.urunId, ad: n.ad,
       satinAlmaTarihi: n.satinAlmaTarihi, sonTarih: n.sonTarih,
       miktar: n.miktar, birim, kategori,
+      tarihTahmini: n.tarihTahmini === true ? true : undefined,
       toplamFiyat: n.toplamFiyat as number | undefined,
       dolapId: typeof n.dolapId === 'string' && n.dolapId.length > 0 ? n.dolapId : undefined };
   });

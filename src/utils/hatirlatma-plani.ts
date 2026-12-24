@@ -11,6 +11,7 @@ export type HatirlatmaUrunu = {
   id: string;
   ad: string;
   sonTarih: string;
+  tarihTahmini?: true;
   // Birden fazla profil varsa bildirimde profil adı gösterilir.
   etiket?: string;
 };
@@ -20,8 +21,30 @@ export type Plan = {
   urunAdi: string;
   etiket?: string;
   kacGunOnce: number;
+  tahmini: boolean;
   tarih: Date;
 };
+
+// Tahmini tarih, bildirimde kesin son tüketim tarihi gibi söylenmez.
+export function bildirimMetni(plan: Plan): { baslik: string; mesaj: string } {
+  const { urunAdi, kacGunOnce, tahmini, etiket } = plan;
+  let baslik: string;
+  let mesaj: string;
+  if (tahmini) {
+    baslik = kacGunOnce === 0 ? '🌿 Tahmini tarih bugün' : '🌿 Tahmini tarih yaklaşıyor';
+    mesaj =
+      kacGunOnce === 0
+        ? `${urunAdi} ürününün tahmini tarihi bugün. Ambalajını kontrol et.`
+        : `${urunAdi} için tahminen ${kacGunOnce} gün kaldı. Ambalajını kontrol et.`;
+  } else if (kacGunOnce === 0) {
+    baslik = '⚠️ Bugün son gün!';
+    mesaj = `${urunAdi} ürününün son tüketim tarihi bugün.`;
+  } else {
+    baslik = '🌿 Son tüketim tarihi yaklaşıyor';
+    mesaj = `${urunAdi} için ${kacGunOnce} gün kaldı. İsraf etmeden değerlendir!`;
+  }
+  return { baslik: etiket ? `${etiket} · ${baslik}` : baslik, mesaj };
+}
 
 // YYYY-MM-DD tarihini doğrular ve yerel saatte 09.00'a ayarlar.
 function sonGunTarihi(metin: string): Date | null {
@@ -77,6 +100,7 @@ export function planlariOlustur(
         kacGunOnce,
         bildirimTarihi.getTime(),
         ...(urun.etiket ? [urun.etiket] : []),
+        ...(urun.tarihTahmini ? ['tahmini'] : []),
       ].join('|');
 
       sonuc.set(anahtar, {
@@ -84,6 +108,7 @@ export function planlariOlustur(
         urunAdi: urun.ad,
         etiket: urun.etiket,
         kacGunOnce,
+        tahmini: urun.tarihTahmini === true,
         tarih: bildirimTarihi,
       });
     }

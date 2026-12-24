@@ -12,6 +12,7 @@ import {
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { gecmisTarihiOnayla, TarihBilinmiyor } from '@/components/tarih-bilinmiyor';
 import { UrunGorseli } from '@/components/urun-gorseli';
 import { UrunOnerileri } from '@/components/urun-onerileri';
 import {
@@ -24,11 +25,12 @@ import {
     GirdiAlani,
     IkonButon,
     Sayac,
+    type GirdiReferansi,
 } from '@/tasarim/bilesenler';
 import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 import { listeyiDuzenle, type AlisverisUrunu } from '@/utils/alisveris-modeli';
-import { gunSonrasi, HIZLI_TARIHLER, tarihMaskesi } from '@/utils/form-yardimcilari';
+import { gunSonrasi, HIZLI_TARIHLER, tahminiTarih, tarihMaskesi } from '@/utils/form-yardimcilari';
 import {
     BIRIMLER,
     KATEGORILER,
@@ -47,6 +49,7 @@ const STORAGE_KEY = 'israfetme_alisveris_v1';
 // Stoğa gönderilecek ürün
 type StogaAktarilacakUrun = Omit<AlisverisUrunu, 'id'> & {
   sonTarih: string;
+  tarihTahmini?: true;
 };
 
 // Ana ekrandan alınan bilgiler
@@ -84,7 +87,14 @@ export function AlisverisEkrani({
   // Satın alınan ürünün son tüketim tarihi formu
   const [aktarilacakId, setAktarilacakId] =
     useState<string | null>(null);
-  const [sonTarih, setSonTarih] = useState('');
+  const [sonTarih, tarihiAyarla] = useState('');
+  const [tarihTahmini, setTarihTahmini] = useState(false);
+  // Elle girilen veya temizlenen tarih tahmin sayılmaz.
+  const setSonTarih = (yeni: string) => {
+    tarihiAyarla(yeni);
+    setTarihTahmini(false);
+  };
+  const tarihAlani = useRef<GirdiReferansi>(null);
 
   // Hızlı işlemlerde aynı ürünü iki kez aktarmayı önler.
   const aktarilanIdler = useRef<Set<string>>(new Set());
@@ -233,7 +243,7 @@ export function AlisverisEkrani({
   };
 
   // Ürünü alışveriş listesinden ana stoğa aktar.
-  const stogaAktar = (urun: AlisverisUrunu) => {
+  const stogaAktarmayiDene = (urun: AlisverisUrunu) => {
     if (!yuklendi) return;
 
     const duzenliTarih = tarihiDuzenle(sonTarih);
@@ -246,6 +256,14 @@ export function AlisverisEkrani({
       return;
     }
 
+    gecmisTarihiOnayla(
+      duzenliTarih,
+      () => stogaAktar(urun, duzenliTarih),
+      () => tarihAlani.current?.focus()
+    );
+  };
+
+  const stogaAktar = (urun: AlisverisUrunu, duzenliTarih: string) => {
     if (aktarilanIdler.current.has(urun.id)) return;
 
     aktarilanIdler.current.add(urun.id);
@@ -258,6 +276,7 @@ export function AlisverisEkrani({
         birim: urun.birim,
         kategori: urun.kategori,
         sonTarih: duzenliTarih,
+        tarihTahmini: tarihTahmini || undefined,
       });
 
       // Stok listesine gönderilen ürünü alışverişten çıkar.
@@ -446,6 +465,7 @@ export function AlisverisEkrani({
                     <Animated.View entering={FadeInDown.duration(240)} style={styles.transferBox}>
                       <Text style={styles.transferTitle}>Dolaba aktar</Text>
                       <GirdiAlani
+                        ref={tarihAlani}
                         ikon="takvim"
                         etiket="Son tüketim tarihi"
                         placeholder="GG.AA.YYYY"
@@ -458,10 +478,18 @@ export function AlisverisEkrani({
                         {HIZLI_TARIHLER.map((h) => {
                           const deger = gunSonrasi(h.gun);
                           return (
-                            <Cip key={h.etiket} etiket={h.etiket} secili={sonTarih === deger} onPress={() => setSonTarih(deger)} />
+                            <Cip key={h.etiket} etiket={h.etiket} secili={!tarihTahmini && sonTarih === deger} onPress={() => setSonTarih(deger)} />
                           );
                         })}
                       </CipSirasi>
+                      <TarihBilinmiyor
+                        secili={tarihTahmini}
+                        kategori={urun.kategori}
+                        onDegis={(secili) => {
+                          tarihiAyarla(secili ? tahminiTarih(urun.kategori) : '');
+                          setTarihTahmini(secili);
+                        }}
+                      />
                       <View style={styles.actionRow}>
                         <Buton
                           baslik="İptal"
@@ -477,7 +505,7 @@ export function AlisverisEkrani({
                           baslik="Dolaba ekle"
                           ikon="stok"
                           kucuk
-                          onPress={() => stogaAktar(urun)}
+                          onPress={() => stogaAktarmayiDene(urun)}
                           style={{ flex: 1.4 }}
                         />
                       </View>
