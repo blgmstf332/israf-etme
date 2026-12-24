@@ -2,14 +2,14 @@
   "expo": {
     "name": "israfEtme",
     "slug": "israfEtme",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "israfetme",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.israfetme.app",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#173F32",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

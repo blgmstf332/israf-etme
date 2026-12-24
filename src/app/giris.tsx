@@ -24,6 +24,7 @@ import { ProfilRozeti } from '@/components/profil-rozeti';
 import { useProfil } from '@/context/profil-context';
 import { Basilabilir, Buton, GirdiAlani, IkonButon } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
+import { Logo } from '@/tasarim/logo';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 import { PROFIL_ADI_SINIRI } from '@/utils/profil-modeli';
 
@@ -161,7 +162,7 @@ export default function GirisEkrani() {
         <View style={[styles.yaprak, styles.yaprak2]} />
         <Animated.View entering={FadeInDown.duration(500)} style={styles.marka}>
           <View style={styles.logo}>
-            <Ikon ad="yaprak" boyut={30} renk={renk.taze} />
+            <Logo boyut={44} />
           </View>
           <Text style={styles.markaAd} accessibilityRole="header">
             İsrafEtme

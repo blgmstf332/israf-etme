@@ -6,6 +6,7 @@ import { useProfil } from '@/context/profil-context';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import { Ayirici, Basilabilir, Ekran, Giris, SayfaBasligi } from '@/tasarim/bilesenler';
 import { Ikon, type IkonAdi } from '@/tasarim/ikon';
+import { Logo } from '@/tasarim/logo';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 
 function AyarSatiri({
@@ -74,7 +75,7 @@ export default function AyarlarSayfasi() {
 
       <Giris sira={1} style={styles.marka}>
         <View style={styles.markaLogo}>
-          <Ikon ad="yaprak" boyut={28} renk={renk.taze} />
+          <Logo boyut={40} />
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.markaAd}>İsrafEtme</Text>
