@@ -35,13 +35,13 @@ export default function TabLayout() {
         {/* İçerik verilirse `hidden` yok sayılıyor; 0 iken içerik verilmez. */}
         <NativeTabs.Trigger.Badge hidden={acil === 0}>{acil > 0 ? String(acil) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="alisveris">
+        <NativeTabs.Trigger.Icon sf="cart.fill" md="shopping_cart" />
+        <NativeTabs.Trigger.Label>Alışveriş</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="gecmis">
         <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" md="history" />
         <NativeTabs.Trigger.Label>Geçmiş</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="istatistik">
-        <NativeTabs.Trigger.Icon sf="chart.bar.fill" md="bar_chart" />
-        <NativeTabs.Trigger.Label>İstatistik</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="ayarlar">
         <NativeTabs.Trigger.Icon sf="gearshape.fill" md="settings" />

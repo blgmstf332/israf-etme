@@ -132,7 +132,6 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           </View>
         </View>
         <IkonButon ikon="koc" etiket="İsraf Koçu" onPress={() => router.push('/israf-kocu')} />
-        <IkonButon ikon="sepet" etiket="Alışveriş listem" onPress={() => router.push('/alisveris')} />
       </Giris>
 
       {/* Hero: dolap tazeliği */}
@@ -211,6 +210,22 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           />
           <KucukEylem ikon="stok" etiket="Dolabımı gör" onPress={() => router.push('/stok')} />
         </View>
+      </Giris>
+
+      <Giris sira={2}>
+        <Basilabilir
+          onPress={() => router.push('/alisveris')}
+          style={styles.alisveris}
+          accessibilityLabel="Alışveriş listem. Öneri al, listeni kaydet veya paylaş">
+          <View style={styles.kucukEylemIkon}>
+            <Ikon ad="sepet" boyut={20} renk={renk.orman} />
+          </View>
+          <View style={styles.esnek}>
+            <TekSatir style={styles.alisverisBaslik}>Alışveriş listem</TekSatir>
+            <Text style={styles.alisverisYazi}>Öneri al, listeni kaydet veya paylaş</Text>
+          </View>
+          <Ikon ad="ileri" boyut={18} renk={renk.metinSoluk} />
+        </Basilabilir>
       </Giris>
 
       {/* Önce bunları tüket */}
@@ -303,8 +318,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
       <Giris sira={6}>
         <BolumBasligi
           baslik={`${ayAdi.charAt(0).toLocaleUpperCase('tr-TR')}${ayAdi.slice(1)} özeti`}
-          eylem={{ etiket: 'İstatistikler', onPress: () => router.push('/istatistik') }}
-        />
+                  />
       </Giris>
       <Giris sira={7} style={styles.ay}>
         <View style={styles.aySatir}>
@@ -327,6 +341,13 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
               )} kadarı tüketimle sonuçlandı.`}{' '}
           Tüm zamanlar: {ozet.toplamTuketilen} tüketim, {ozet.toplamIsraf} israf.
         </Text>
+        <Buton
+          baslik="İstatistikleri gör"
+          ikon="istatistik"
+          tur="ikincil"
+          kucuk
+          onPress={() => router.push('/istatistik')}
+        />
       </Giris>
 
       <Giris sira={8}>
@@ -486,6 +507,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  alisveris: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: bosluk.sm,
+    backgroundColor: renk.beyaz,
+    borderRadius: kose.lg,
+    paddingHorizontal: bosluk.sm,
+    paddingVertical: bosluk.sm,
+    minHeight: 64,
+    ...golge.yumusak,
+  },
+  alisverisBaslik: { fontSize: 15, fontWeight: '700', color: renk.metin },
+  alisverisYazi: { fontSize: 12, lineHeight: 17, color: renk.metinIkincil },
   kucukEylemYazi: { flex: 1, fontSize: 14, fontWeight: '700', color: renk.metin },
 
   sakin: {

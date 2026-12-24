@@ -3,7 +3,6 @@ import Storage from 'expo-sqlite/kv-store';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
     Alert,
-    Modal,
     ScrollView,
     StyleSheet,
     Text,
@@ -27,6 +26,7 @@ import {
     CipSirasi,
     GirdiAlani,
     IkonButon,
+    SayfaBasligi,
     Sayac,
     type GirdiReferansi,
 } from '@/tasarim/bilesenler';
@@ -58,8 +58,6 @@ type StogaAktarilacakUrun = Omit<AlisverisUrunu, 'id'> & {
 
 // Ana ekrandan alınan bilgiler
 type Props = {
-  visible: boolean;
-  onClose: () => void;
   stokUrunleri: { ad: string }[];
   // Öneri sırası ve israf uyarısı için.
   gecmis: GecmisKaydi[];
@@ -74,8 +72,6 @@ function isimAnahtari(ad: string): string {
 }
 
 export function AlisverisEkrani({
-  visible,
-  onClose,
   stokUrunleri,
   gecmis,
   onStogaAktar,
@@ -343,259 +339,238 @@ export function AlisverisEkrani({
   };
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <SafeAreaView style={styles.container}>
-        <View style={styles.header}>
-          <IkonButon ikon="geri" etiket="Geri dön" onPress={onClose} />
-          <Text style={styles.headerTitle} accessibilityRole="header">
-            Alışveriş listem
-          </Text>
-          <View style={{ width: 48 }} />
-        </View>
+    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+      >
+        <SayfaBasligi ustBaslik="Plan" baslik="Alışveriş listem" />
 
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Özet */}
-          <Animated.View entering={FadeIn.duration(240)} style={styles.hero}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.heroEtiket}>ALINACAK</Text>
-              <Sayac deger={liste.length} style={styles.heroSayi} />
-              <Text style={styles.heroAlt}>
-                Önce planla, sonra al. Satın aldıklarını tek dokunuşla dolabına aktar.
-              </Text>
-            </View>
-            <View style={styles.heroIkon}>
-              <Ikon ad="sepet" boyut={34} renk={renk.taze} />
-            </View>
-          </Animated.View>
-
-          {/* Ekleme kartı */}
-          <Animated.View entering={FadeIn.duration(240).delay(30)} style={styles.formKart}>
-            <Text style={styles.formBaslik}>Listeye ekle</Text>
-            <GirdiAlani
-              placeholder="Ürün adı, örn: Süt"
-              value={ad}
-              onChangeText={setAd}
-              maxLength={80}
-              accessibilityLabel="Ürün adı"
-            />
-            <UrunOnerileri
-              yazilan={ad}
-              onSec={(urun) => {
-                setAd(urun.ad);
-                setKategori(urun.kategori);
-                if (miktar === '1') setBirim(urun.birim);
-              }}
-            />
-            <View style={styles.satir}>
-              <GirdiAlani
-                placeholder="Miktar"
-                keyboardType="decimal-pad"
-                value={miktar}
-                onChangeText={setMiktar}
-                accessibilityLabel="Miktar"
-                style={{ width: 110 }}
-              />
-              <View style={styles.segment} accessibilityRole="radiogroup">
-                {BIRIMLER.map((item) => (
-                  <Basilabilir
-                    key={item}
-                    onPress={() => setBirim(item)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: birim === item }}
-                    accessibilityLabel={`Birim ${item}`}
-                    style={[styles.segmentParca, birim === item && styles.segmentSecili]}
-                  >
-                    <Text style={[styles.segmentYazi, birim === item && styles.segmentYaziSecili]}>{item}</Text>
-                  </Basilabilir>
-                ))}
-              </View>
-            </View>
-            <CipSirasi style={styles.cipTam}>
-              {KATEGORILER.map((item) => (
-                <Cip
-                  key={item}
-                  etiket={item}
-                  ikon={KATEGORI_IKONLARI[item]}
-                  secili={kategori === item}
-                  onPress={() => setKategori(item)}
-                />
-              ))}
-            </CipSirasi>
-            <Buton
-              baslik="Listeye ekle"
-              ikon="ekle"
-              onPress={urunEkle}
-              disabled={!yuklendi}
-            />
-          </Animated.View>
-
-          {yuklendi && <IstekOnerileri evdekiler={evdekiler} gecmis={gecmis} onEkle={oneriEkle} />}
-
-          <BolumBasligi baslik="Alınacaklar" sayi={liste.length} />
-
-          {liste.length > 0 && (
-            <View style={styles.actionRow}>
-              <Buton
-                baslik="Telefona kaydet"
-                ikon="indir"
-                tur="ikincil"
-                kucuk
-                onPress={telefonaKaydet}
-                disabled={disaAktariliyor}
-                style={{ flex: 1.4 }}
-              />
-              <Buton baslik="Paylaş" ikon="paylas" tur="ikincil" kucuk onPress={paylas} style={{ flex: 1 }} />
-            </View>
-          )}
-
-          {!yuklendi ? (
-            <BosDurum
-              ikon={yuklemeHatasi ? 'uyari' : 'sepet'}
-              ton={yuklemeHatasi ? 'kirmizi' : 'nane'}
-              baslik={yuklemeHatasi ? 'Liste okunamadı' : 'Alışveriş listesi yükleniyor…'}
-              aciklama={yuklemeHatasi ? 'Uygulamayı yeniden başlat.' : undefined}
-            />
-          ) : liste.length === 0 ? (
-            <BosDurum
-              ikon="sepet"
-              baslik="Alışveriş listen boş"
-              aciklama="İhtiyacın olan ürünleri yukarıdan ekleyebilirsin."
-            />
-          ) : (
-            liste.map((urun, i) => {
-              const stoktaSayisi = stokUrunleri.filter(
-                (item) => isimAnahtari(item.ad) === isimAnahtari(urun.ad)
-              ).length;
-              const aktariliyor = aktarilacakId === urun.id;
-
-              return (
-                <Animated.View
-                  key={urun.id}
-                  entering={FadeIn.duration(220).delay(Math.min(i, 6) * 25)}
-                  exiting={FadeOut.duration(250)}
-                  layout={LinearTransition.duration(200)}
-                  style={styles.productCard}
-                >
-                  <View style={styles.productHeader}>
-                    <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.productName} numberOfLines={2}>{urun.ad}</Text>
-                      <Text style={styles.categoryText}>
-                        {miktariGoster(urun.miktar)} {urun.birim} · {urun.kategori}
-                      </Text>
-                    </View>
-                    <IkonButon
-                      ikon="sil"
-                      etiket={`${urun.ad} listeden sil`}
-                      onPress={() => urunSil(urun)}
-                      zemin={renk.yuzeyIkincil}
-                      ikonRengi={renk.kirmiziKoyu}
-                      boyut={44}
-                    />
-                  </View>
-
-                  {stoktaSayisi > 0 && (
-                    <View style={styles.stockWarning}>
-                      <Ikon ad="bilgi" boyut={15} renk={renk.amberKoyu} />
-                      <Text style={styles.stockWarningText}>
-                        Dolabında aynı isimli {stoktaSayisi} ürün kaydı var.
-                      </Text>
-                    </View>
-                  )}
-
-                  {!aktariliyor ? (
-                    <Buton
-                      baslik="Satın aldım"
-                      ikon="onay"
-                      tur="ikincil"
-                      kucuk
-                      onPress={() => satinAlmayiBaslat(urun.id)}
-                    />
-                  ) : (
-                    <Animated.View entering={FadeInDown.duration(240)} style={styles.transferBox}>
-                      <Text style={styles.transferTitle}>Dolaba aktar</Text>
-                      <GirdiAlani
-                        ref={tarihAlani}
-                        ikon="takvim"
-                        etiket="Son tüketim tarihi"
-                        placeholder="GG.AA.YYYY"
-                        value={sonTarih}
-                        onChangeText={(t) => setSonTarih(tarihMaskesi(t))}
-                        keyboardType="number-pad"
-                        maxLength={10}
-                      />
-                      <CipSirasi style={styles.cipTam}>
-                        {HIZLI_TARIHLER.map((h) => {
-                          const deger = gunSonrasi(h.gun);
-                          return (
-                            <Cip key={h.etiket} etiket={h.etiket} secili={!tarihTahmini && sonTarih === deger} onPress={() => setSonTarih(deger)} />
-                          );
-                        })}
-                      </CipSirasi>
-                      <TarihBilinmiyor
-                        secili={tarihTahmini}
-                        kategori={urun.kategori}
-                        onDegis={(secili) => {
-                          tarihiAyarla(secili ? tahminiTarih(urun.kategori) : '');
-                          setTarihTahmini(secili);
-                        }}
-                      />
-                      <View style={styles.actionRow}>
-                        <Buton
-                          baslik="İptal"
-                          tur="hayalet"
-                          kucuk
-                          onPress={() => {
-                            setAktarilacakId(null);
-                            setSonTarih('');
-                          }}
-                          style={{ flex: 1 }}
-                        />
-                        <Buton
-                          baslik="Dolaba ekle"
-                          ikon="stok"
-                          kucuk
-                          onPress={() => stogaAktarmayiDene(urun)}
-                          style={{ flex: 1.4 }}
-                        />
-                      </View>
-                    </Animated.View>
-                  )}
-                </Animated.View>
-              );
-            })
-          )}
-
-          <View style={styles.footer}>
-            <Ikon ad="yaprak" boyut={15} renk={renk.taze} />
-            <Text style={styles.footerText}>Gereksiz alışveriş, israfın ilk adımıdır.</Text>
+        {/* Özet */}
+        <Animated.View entering={FadeIn.duration(240)} style={styles.hero}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heroEtiket}>ALINACAK</Text>
+            <Sayac deger={liste.length} style={styles.heroSayi} />
+            <Text style={styles.heroAlt}>
+              Önce planla, sonra al. Satın aldıklarını tek dokunuşla dolabına aktar.
+            </Text>
           </View>
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+          <View style={styles.heroIkon}>
+            <Ikon ad="sepet" boyut={34} renk={renk.taze} />
+          </View>
+        </Animated.View>
+
+        {/* Ekleme kartı */}
+        <Animated.View entering={FadeIn.duration(240).delay(30)} style={styles.formKart}>
+          <Text style={styles.formBaslik}>Listeye ekle</Text>
+          <GirdiAlani
+            placeholder="Ürün adı, örn: Süt"
+            value={ad}
+            onChangeText={setAd}
+            maxLength={80}
+            accessibilityLabel="Ürün adı"
+          />
+          <UrunOnerileri
+            yazilan={ad}
+            onSec={(urun) => {
+              setAd(urun.ad);
+              setKategori(urun.kategori);
+              if (miktar === '1') setBirim(urun.birim);
+            }}
+          />
+          <View style={styles.satir}>
+            <GirdiAlani
+              placeholder="Miktar"
+              keyboardType="decimal-pad"
+              value={miktar}
+              onChangeText={setMiktar}
+              accessibilityLabel="Miktar"
+              style={{ width: 110 }}
+            />
+            <View style={styles.segment} accessibilityRole="radiogroup">
+              {BIRIMLER.map((item) => (
+                <Basilabilir
+                  key={item}
+                  onPress={() => setBirim(item)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: birim === item }}
+                  accessibilityLabel={`Birim ${item}`}
+                  style={[styles.segmentParca, birim === item && styles.segmentSecili]}
+                >
+                  <Text style={[styles.segmentYazi, birim === item && styles.segmentYaziSecili]}>{item}</Text>
+                </Basilabilir>
+              ))}
+            </View>
+          </View>
+          <CipSirasi style={styles.cipTam}>
+            {KATEGORILER.map((item) => (
+              <Cip
+                key={item}
+                etiket={item}
+                ikon={KATEGORI_IKONLARI[item]}
+                secili={kategori === item}
+                onPress={() => setKategori(item)}
+              />
+            ))}
+          </CipSirasi>
+          <Buton
+            baslik="Listeye ekle"
+            ikon="ekle"
+            onPress={urunEkle}
+            disabled={!yuklendi}
+          />
+        </Animated.View>
+
+        {yuklendi && <IstekOnerileri evdekiler={evdekiler} gecmis={gecmis} onEkle={oneriEkle} />}
+
+        <BolumBasligi baslik="Alınacaklar" sayi={liste.length} />
+
+        {liste.length > 0 && (
+          <View style={styles.actionRow}>
+            <Buton
+              baslik="Telefona kaydet"
+              ikon="indir"
+              tur="ikincil"
+              kucuk
+              onPress={telefonaKaydet}
+              disabled={disaAktariliyor}
+              style={{ flex: 1.4 }}
+            />
+            <Buton baslik="Paylaş" ikon="paylas" tur="ikincil" kucuk onPress={paylas} style={{ flex: 1 }} />
+          </View>
+        )}
+
+        {!yuklendi ? (
+          <BosDurum
+            ikon={yuklemeHatasi ? 'uyari' : 'sepet'}
+            ton={yuklemeHatasi ? 'kirmizi' : 'nane'}
+            baslik={yuklemeHatasi ? 'Liste okunamadı' : 'Alışveriş listesi yükleniyor…'}
+            aciklama={yuklemeHatasi ? 'Uygulamayı yeniden başlat.' : undefined}
+          />
+        ) : liste.length === 0 ? (
+          <BosDurum
+            ikon="sepet"
+            baslik="Alışveriş listen boş"
+            aciklama="İhtiyacın olan ürünleri yukarıdan ekleyebilirsin."
+          />
+        ) : (
+          liste.map((urun, i) => {
+            const stoktaSayisi = stokUrunleri.filter(
+              (item) => isimAnahtari(item.ad) === isimAnahtari(urun.ad)
+            ).length;
+            const aktariliyor = aktarilacakId === urun.id;
+
+            return (
+              <Animated.View
+                key={urun.id}
+                entering={FadeIn.duration(220).delay(Math.min(i, 6) * 25)}
+                exiting={FadeOut.duration(250)}
+                layout={LinearTransition.duration(200)}
+                style={styles.productCard}
+              >
+                <View style={styles.productHeader}>
+                  <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.productName} numberOfLines={2}>{urun.ad}</Text>
+                    <Text style={styles.categoryText}>
+                      {miktariGoster(urun.miktar)} {urun.birim} · {urun.kategori}
+                    </Text>
+                  </View>
+                  <IkonButon
+                    ikon="sil"
+                    etiket={`${urun.ad} listeden sil`}
+                    onPress={() => urunSil(urun)}
+                    zemin={renk.yuzeyIkincil}
+                    ikonRengi={renk.kirmiziKoyu}
+                    boyut={44}
+                  />
+                </View>
+
+                {stoktaSayisi > 0 && (
+                  <View style={styles.stockWarning}>
+                    <Ikon ad="bilgi" boyut={15} renk={renk.amberKoyu} />
+                    <Text style={styles.stockWarningText}>
+                      Dolabında aynı isimli {stoktaSayisi} ürün kaydı var.
+                    </Text>
+                  </View>
+                )}
+
+                {!aktariliyor ? (
+                  <Buton
+                    baslik="Satın aldım"
+                    ikon="onay"
+                    tur="ikincil"
+                    kucuk
+                    onPress={() => satinAlmayiBaslat(urun.id)}
+                  />
+                ) : (
+                  <Animated.View entering={FadeInDown.duration(240)} style={styles.transferBox}>
+                    <Text style={styles.transferTitle}>Dolaba aktar</Text>
+                    <GirdiAlani
+                      ref={tarihAlani}
+                      ikon="takvim"
+                      etiket="Son tüketim tarihi"
+                      placeholder="GG.AA.YYYY"
+                      value={sonTarih}
+                      onChangeText={(t) => setSonTarih(tarihMaskesi(t))}
+                      keyboardType="number-pad"
+                      maxLength={10}
+                    />
+                    <CipSirasi style={styles.cipTam}>
+                      {HIZLI_TARIHLER.map((h) => {
+                        const deger = gunSonrasi(h.gun);
+                        return (
+                          <Cip key={h.etiket} etiket={h.etiket} secili={!tarihTahmini && sonTarih === deger} onPress={() => setSonTarih(deger)} />
+                        );
+                      })}
+                    </CipSirasi>
+                    <TarihBilinmiyor
+                      secili={tarihTahmini}
+                      kategori={urun.kategori}
+                      onDegis={(secili) => {
+                        tarihiAyarla(secili ? tahminiTarih(urun.kategori) : '');
+                        setTarihTahmini(secili);
+                      }}
+                    />
+                    <View style={styles.actionRow}>
+                      <Buton
+                        baslik="İptal"
+                        tur="hayalet"
+                        kucuk
+                        onPress={() => {
+                          setAktarilacakId(null);
+                          setSonTarih('');
+                        }}
+                        style={{ flex: 1 }}
+                      />
+                      <Buton
+                        baslik="Dolaba ekle"
+                        ikon="stok"
+                        kucuk
+                        onPress={() => stogaAktarmayiDene(urun)}
+                        style={{ flex: 1.4 }}
+                      />
+                    </View>
+                  </Animated.View>
+                )}
+              </Animated.View>
+            );
+          })
+        )}
+
+        <View style={styles.footer}>
+          <Ikon ad="yaprak" boyut={15} renk={renk.taze} />
+          <Text style={styles.footerText}>Gereksiz alışveriş, israfın ilk adımıdır.</Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: renk.krem },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: bosluk.md,
-    paddingVertical: bosluk.xs,
-  },
-  headerTitle: { ...yazi.baslik3, color: renk.metin },
   content: { paddingHorizontal: bosluk.sayfa, paddingBottom: 48, gap: bosluk.md },
   hero: {
     flexDirection: 'row',

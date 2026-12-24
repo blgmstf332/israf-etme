@@ -221,7 +221,7 @@ export default function IsrafKocuEkrani() {
                   <Oneri metin={u.oneri} />
                 </View>
               ))}
-              <Buton baslik="Alışveriş listesine git" ikon="sepet" kucuk onPress={() => router.push('/alisveris')} />
+              <Buton baslik="Alışveriş listesine git" ikon="sepet" kucuk onPress={() => router.dismissTo('/alisveris')} />
             </Kart>
           )}
 
