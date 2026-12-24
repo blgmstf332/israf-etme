@@ -2,9 +2,11 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutLeft, LinearTransition } from 'react-native-reanimated';
 
+import { DolapGecisi } from '@/components/dolap-gecisi';
 import { UrunKarti } from '@/components/urun-karti';
+import { useProfil } from '@/context/profil-context';
 import type { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
-import { BosDurum, Cip, CipSirasi, GirdiAlani, IkonButon, SayfaBasligi } from '@/tasarim/bilesenler';
+import { BosDurum, Buton, Cip, CipSirasi, GirdiAlani, IkonButon, SayfaBasligi } from '@/tasarim/bilesenler';
 import { KATEGORI_IKONLARI } from '@/tasarim/ikon';
 import { bosluk, renk } from '@/tasarim/tema';
 import { KATEGORILER, kalanGun } from '@/utils/urun-veri-modeli';
@@ -13,6 +15,7 @@ type Controller = ReturnType<typeof useIsrafetmeController>;
 
 export function StokIcerik({ c }: { c: Controller }) {
   const router = useRouter();
+  const { aktifDolap } = useProfil();
   const {
     yuklendi,
     yuklemeHatasi,
@@ -26,6 +29,7 @@ export function StokIcerik({ c }: { c: Controller }) {
     gorunenUrunler,
     urunTamamla,
     urunSil,
+    dolabiBosalt,
   } = c;
 
   const acilSayisi = urunler.filter((u) => {
@@ -40,9 +44,12 @@ export function StokIcerik({ c }: { c: Controller }) {
       <View style={styles.yatayBosluk}>
         <SayfaBasligi
           ustBaslik={yuklendi ? `${urunler.length} ürün takipte` : 'Yükleniyor'}
-          baslik="Dolabım"
+          baslik={aktifDolap?.ad ?? 'Tüm dolaplar'}
           aciklama="Son tüketim tarihi en yakın olan en üstte."
         />
+        <View style={styles.dolapSatiri}>
+          <DolapGecisi />
+        </View>
       </View>
 
       <View style={styles.yatayBosluk}>
@@ -142,6 +149,17 @@ export function StokIcerik({ c }: { c: Controller }) {
             </Animated.View>
           ))
         )}
+        {yuklendi && urunler.length > 0 && (
+          <Buton
+            tur="tehlike"
+            ikon="sil"
+            kucuk
+            baslik={`Dolabı boşalt (${urunler.length} ürün)`}
+            onPress={dolabiBosalt}
+            accessibilityHint="Seçili dolaptaki bütün ürünleri siler, geçmişe dokunmaz"
+            style={styles.bosalt}
+          />
+        )}
       </View>
     </>
   );
@@ -149,6 +167,8 @@ export function StokIcerik({ c }: { c: Controller }) {
 
 const styles = StyleSheet.create({
   yatayBosluk: { paddingHorizontal: bosluk.sayfa },
+  dolapSatiri: { marginTop: bosluk.xs },
+  bosalt: { marginTop: bosluk.lg },
   cipler: { paddingBottom: 2 },
   dikeyCizgi: { width: 1, backgroundColor: renk.cizgi, marginVertical: 8 },
   liste: { gap: bosluk.sm },

@@ -1,4 +1,5 @@
 import { KarsilamaEkrani } from '@/components/karsilama-ekrani';
+import { ProfilProvider, useProfil } from '@/context/profil-context';
 import { UygulamaProvider } from '@/context/uygulama-context';
 import { renk } from '@/tasarim/tema';
 import { DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
@@ -30,21 +31,48 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={tema}>
-      <UygulamaProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            animation: 'slide_from_right',
-            contentStyle: { backgroundColor: renk.krem },
-          }}>
+      <StatusBar style="dark" />
+      <ProfilProvider>
+        <AktifHesap />
+      </ProfilProvider>
+      <KarsilamaEkrani />
+    </ThemeProvider>
+  );
+}
+
+// Her hesabın verisi kendi anahtarından okunur. Hesap değişince sağlayıcı
+// yeniden kurulur. Ekranlar oturum ve dolap seçimine göre korunur:
+// giriş -> dolap seçimi -> uygulama.
+function AktifHesap() {
+  const { aktifProfil, oturumAcik, dolapSecildi } = useProfil();
+  const uygulamaAcik = oturumAcik && dolapSecildi;
+
+  return (
+    <UygulamaProvider key={aktifProfil.id} veriAnahtari={aktifProfil.veriAnahtari}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          contentStyle: { backgroundColor: renk.krem },
+        }}>
+        <Stack.Protected guard={!oturumAcik}>
+          <Stack.Screen name="giris" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={oturumAcik && !dolapSecildi}>
+          <Stack.Screen name="dolaplarim" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={uygulamaAcik}>
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
           <Stack.Screen
             name="urun-ekle"
             options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: true }}
           />
-        </Stack>
-        <KarsilamaEkrani />
-      </UygulamaProvider>
-    </ThemeProvider>
+          <Stack.Screen name="urun/[id]" />
+          <Stack.Screen name="alisveris" />
+          <Stack.Screen name="israf-kocu" />
+          <Stack.Screen name="hesabim" />
+        </Stack.Protected>
+      </Stack>
+    </UygulamaProvider>
   );
 }

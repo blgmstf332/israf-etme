@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import { useProfil } from '@/context/profil-context';
+import { useAktifDolap } from '@/hooks/use-aktif-dolap';
 import { useUygulama } from '@/context/uygulama-context';
 import { barkoddanUrunBul } from '@/services/barkod-servisi';
 import {
@@ -121,8 +122,10 @@ const [yedeklemeMesgul, setYedeklemeMesgul] = useState(false);
   const [duzenlemeMiktari, setDuzenlemeMiktari] = useState('1');
   const [duzenlemeBirimi, setDuzenlemeBirimi] =
     useState<Birim>('Adet');
-  const urunler = veriler.urunler;
-  const gecmis = veriler.gecmis;
+  // Ekranlar seçili dolabın kayıtlarını gösterir.
+  const aktifDolapVerisi = useAktifDolap();
+  const urunler = aktifDolapVerisi.urunler;
+  const gecmis = aktifDolapVerisi.gecmis;
   // Ürünleri son tüketim tarihine göre sırala.
     const siraliUrunler = [...urunler].sort((a, b) => {
     const gunA = kalanGun(a.sonTarih);
@@ -145,9 +148,7 @@ const [yedeklemeMesgul, setYedeklemeMesgul] = useState(false);
   const acilUyuyor =
     !yalnizcaAcil ||
     (gun !== null && gun <= 3);
-  const dolapUyuyor =
-    dolapFiltresi === 'tumu' || dolapIdBul(urun) === dolapFiltresi;
-  return aramaUyuyor && kategoriUyuyor && acilUyuyor && dolapUyuyor;
+  return aramaUyuyor && kategoriUyuyor && acilUyuyor;
 });
   // YENİ: Basit işlem sayaçları
   const tuketilenSayisi = gecmis.filter(
@@ -657,6 +658,63 @@ const barkodIsle = async (barkod: string) => {
       ]
     );
   };
+  // Seçili dolabı boşaltır (tüm dolaplar seçiliyse hepsini).
+  // İşlem geçmişine dokunmaz; yeniden alışverişe başlamak içindir.
+  const dolabiBosalt = () => {
+    const silinecek = new Set(urunler.map((u) => u.id));
+    if (silinecek.size === 0) return;
+    const yer = aktifDolapVerisi.aktifDolap?.ad ?? 'Tüm dolaplar';
+    Alert.alert(
+      'Dolabı boşalt',
+      `${yer} içindeki ${silinecek.size} ürün silinecek. ` +
+        'Tüketildi/israf geçmişin ve istatistiklerin değişmez. Bu işlem geri alınamaz.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Boşalt',
+          style: 'destructive',
+          onPress: () => {
+            setVeriler((onceki) => ({
+              ...onceki,
+              urunler: onceki.urunler.filter((u) => !silinecek.has(u.id)),
+            }));
+          },
+        },
+      ]
+    );
+  };
+
+  // Geçmişten kayıt siler. Stoktaki ürünler etkilenmez.
+  const gecmisKayitlariniSil = (kayitIdleri: string[], baslik: string) => {
+    const silinecek = new Set(kayitIdleri);
+    if (silinecek.size === 0) return;
+    Alert.alert(
+      baslik,
+      (silinecek.size === 1 ? 'Bu kayıt' : `${silinecek.size} kayıt`) +
+        ' geçmişten silinecek. İstatistikler ve İsraf Koçu önerileri bu kayıtlar olmadan hesaplanır. ' +
+        'Bu işlem geri alınamaz.',
+      [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Sil',
+          style: 'destructive',
+          onPress: () => {
+            setVeriler((onceki) => ({
+              ...onceki,
+              gecmis: onceki.gecmis.filter((k) => !silinecek.has(k.kayitId)),
+            }));
+          },
+        },
+      ]
+    );
+  };
+  const gecmisKaydiSil = (kayitId: string) => gecmisKayitlariniSil([kayitId], 'Kaydı sil');
+  const gecmisiTemizle = () =>
+    gecmisKayitlariniSil(
+      filtrelenmisGecmis.map((k) => k.kayitId),
+      filtrelenmisGecmis.length === gecmis.length ? 'Tüm geçmişi sil' : 'Listelenen kayıtları sil'
+    );
+
   // YENİ: Ürünü tüketildi veya israf edildi olarak kaydet.
  // Kullanıcı Tüketildi veya İsraf Edildi butonuna basınca
 // miktar giriş penceresini aç.
@@ -821,6 +879,9 @@ const yeniGecmisKaydi: GecmisKaydi = {
     duzenlemeDolapId,
     setDuzenlemeDolapId,
     dolapIdBul,
+    dolabiBosalt,
+    gecmisKaydiSil,
+    gecmisiTemizle,
     veriler,
     setVeriler,
     yuklendi,
@@ -848,7 +909,7 @@ const yeniGecmisKaydi: GecmisKaydi = {
     setSatinAlmaTarihi,
     satinAlmaFiyati,
     setSatinAlmaFiyati,
-    satinAlmalar: veriler.satinAlmalar,
+    satinAlmalar: aktifDolapVerisi.satinAlmalar,
     seciliIslem,
     setSeciliIslem,
     detayUrunId,

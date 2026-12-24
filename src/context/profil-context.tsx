@@ -1,4 +1,5 @@
-// Cihaz içi profiller ve dolaplar için ortak durum.
+// Cihaz içi hesaplar (giriş), oturum ve dolaplar için ortak durum.
+// Sunucu yok: hesaplar, PIN özetleri ve dolaplar telefonda saklanır.
 import Storage from 'expo-sqlite/kv-store';
 import {
   createContext,
@@ -6,13 +7,12 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { kayitKuyrugu } from '@/context/uygulama-context';
+import { kuyrugaEkle, kuyruguBekle } from '@/context/uygulama-context';
 import {
   PROFIL_RENKLERI,
   PROFIL_STORAGE_KEY,
@@ -25,161 +25,274 @@ import {
   type Profil,
   type ProfilKaydi,
 } from '@/utils/profil-modeli';
+import { pinDogrula, pinGecerliMi, pinOzetiOlustur } from '@/utils/sifreleme';
 
-// Stok ekranındaki dolap filtresi.
+// Aktif dolap: belirli bir dolap ya da 'tumu' (tüm dolaplar).
 export type DolapFiltresi = 'tumu' | string;
 
+export type GirisSonucu = { basarili: true } | { basarili: false; hata: string };
+
 type ProfilContextDegeri = {
-  kayit: ProfilKaydi;
   aktifProfil: Profil;
   profiller: Profil[];
-  // Aktif profilin dolapları, oluşturulma sırasına göre.
+  // Aktif hesabın dolapları, oluşturulma sırasına göre.
   dolaplar: Dolap[];
   varsayilanDolapId: string;
+
+  // Oturum
+  oturumAcik: boolean;
+  dolapSecildi: boolean;
+  girisYap: (profilId: string, pin: string, hatirla: boolean) => Promise<GirisSonucu>;
+  hesapOlustur: (ad: string, pin: string, hatirla: boolean) => Promise<GirisSonucu>;
+  cikisYap: () => Promise<void>;
+
+  // Aktif dolap
   dolapFiltresi: DolapFiltresi;
-  setDolapFiltresi: (filtre: DolapFiltresi) => void;
-  profilSec: (profilId: string) => Promise<void>;
-  profilEkle: (ad: string) => Promise<Profil>;
-  profilGuncelle: (profilId: string, ad: string, renk: string) => void;
-  profilSil: (profilId: string) => Promise<void>;
+  aktifDolap: Dolap | null;
+  dolapSec: (dolapId: DolapFiltresi) => void;
+  dolapSecimineDon: () => void;
+  // Eski adla uyumluluk
+  setDolapFiltresi: (dolapId: DolapFiltresi) => void;
+
+  // Hesap yönetimi (yalnızca oturumu açık hesap)
+  profilGuncelle: (ad: string, renk: string) => void;
+  pinDegistir: (mevcutPin: string, yeniPin: string | null) => GirisSonucu;
+  hesabiSil: () => Promise<GirisSonucu>;
+
+  // Dolap yönetimi
   dolapEkle: (ad: string, tur: DolapTuru) => Dolap;
   dolapGuncelle: (dolapId: string, ad: string, tur: DolapTuru) => void;
   dolapSil: (dolapId: string) => void;
-  // Yedekten gelen dolapları aktif profile ekler (aynı id varsa atlar).
-  dolaplariIceAktar: (
-    liste: { id: string; ad: string; tur: DolapTuru }[]
-  ) => Promise<void>;
+  // Yedekten gelen dolapları aktif hesaba ekler (aynı id varsa atlar).
+  dolaplariIceAktar: (liste: { id: string; ad: string; tur: DolapTuru }[]) => Promise<void>;
 };
 
 const ProfilContext = createContext<ProfilContextDegeri | null>(null);
 
-// Profil kaydını ortak yazma kuyruğu üzerinden kaydeder.
+// Hesap kaydını ortak yazma kuyruğu üzerinden kaydeder.
 function kaydiYaz(kayit: ProfilKaydi): Promise<void> {
   const metin = JSON.stringify(kayit);
-  kayitKuyrugu.current = kayitKuyrugu.current
-    .catch(() => {})
-    .then(() => Storage.setItem(PROFIL_STORAGE_KEY, metin));
-  return kayitKuyrugu.current;
+  return kuyrugaEkle(() => Storage.setItem(PROFIL_STORAGE_KEY, metin));
+}
+
+function profilinDolaplari(kayit: ProfilKaydi, profilId: string): Dolap[] {
+  return kayit.dolaplar
+    .filter((d) => d.profilId === profilId)
+    .sort((a, b) => a.olusturmaTarihi.localeCompare(b.olusturmaTarihi));
+}
+
+// Kayıtlı son dolabı doğrular; yoksa tek dolap varsa onu seçer.
+function baslangicDolabi(kayit: ProfilKaydi, profil: Profil): DolapFiltresi {
+  const dolaplar = profilinDolaplari(kayit, profil.id);
+  if (profil.sonDolapId === 'tumu') return 'tumu';
+  if (profil.sonDolapId && dolaplar.some((d) => d.id === profil.sonDolapId)) {
+    return profil.sonDolapId;
+  }
+  return dolaplar.length === 1 ? dolaplar[0].id : 'tumu';
+}
+
+// Olay işleyicileri arasında paylaşılan en güncel kayıt.
+class SonKayitKutusu {
+  private kayit: ProfilKaydi | null = null;
+  oku() {
+    return this.kayit;
+  }
+  yaz(kayit: ProfilKaydi) {
+    this.kayit = kayit;
+  }
+}
+
+function adAyni(a: string, b: string) {
+  return a.toLocaleLowerCase('tr-TR') === b.toLocaleLowerCase('tr-TR');
 }
 
 export function ProfilProvider({ children }: PropsWithChildren) {
   const [kayit, setKayit] = useState<ProfilKaydi | null>(null);
   const [hata, setHata] = useState(false);
-  const [dolapFiltresi, setDolapFiltresi] = useState<DolapFiltresi>('tumu');
+  const [oturumAcik, setOturumAcik] = useState(false);
+  const [dolapSecildi, setDolapSecildi] = useState(false);
+  const [dolapFiltresi, setDolapFiltresiState] = useState<DolapFiltresi>('tumu');
+
+  // Ardışık değişikliklerin birbirini ezmemesi için en güncel kayıt.
+  // (React durumu değil; yalnızca olay işleyicileri okur ve yazar.)
+  const [sonKayit] = useState(() => new SonKayitKutusu());
 
   useEffect(() => {
     let aktif = true;
     profilleriHazirla()
       .then((sonuc) => {
         if (!aktif) return;
-        sonKayit.current = sonuc;
-        setKayit(sonuc);
+        // "Beni hatırla" açıksa giriş ve dolap seçimi atlanır.
+        const hatirlanan = sonuc.profiller.find((p) => p.id === sonuc.hatirlananProfilId);
+        const baslangic = hatirlanan ? { ...sonuc, aktifProfilId: hatirlanan.id } : sonuc;
+        sonKayit.yaz(baslangic);
+        setKayit(baslangic);
+        if (hatirlanan) {
+          setDolapFiltresiState(baslangicDolabi(baslangic, hatirlanan));
+          setOturumAcik(true);
+          setDolapSecildi(true);
+        }
       })
       .catch((err) => {
-        console.error('Profiller yüklenemedi:', err);
+        console.error('Hesaplar yüklenemedi:', err);
         if (aktif) setHata(true);
       });
     return () => {
       aktif = false;
     };
-  }, []);
+  }, [sonKayit]);
 
   // Kaydı hem ekranda hem de kalıcı depoda güncelle.
-  // Ardışık değişikliklerin birbirini ezmemesi için en güncel kayıt.
-  const sonKayit = useRef<ProfilKaydi | null>(null);
-  sonKayit.current = sonKayit.current ?? kayit;
-
-  const guncelle = useCallback(
-    (degistir: (onceki: ProfilKaydi) => ProfilKaydi) => {
-      const onceki = sonKayit.current;
-      if (onceki === null) return Promise.resolve();
-      const yeni = degistir(onceki);
-      sonKayit.current = yeni;
-      setKayit(yeni);
-      return kaydiYaz(yeni).catch((err) => {
-        console.error('Profiller kaydedilemedi:', err);
-        Alert.alert('Hata', 'Profil değişiklikleri kaydedilemedi.');
-      });
-    },
-    []
-  );
+  const guncelle = useCallback((degistir: (onceki: ProfilKaydi) => ProfilKaydi) => {
+    const onceki = sonKayit.oku();
+    if (onceki === null) return Promise.resolve();
+    const yeni = degistir(onceki);
+    if (yeni === onceki) return Promise.resolve();
+    sonKayit.yaz(yeni);
+    setKayit(yeni);
+    return kaydiYaz(yeni).catch((err) => {
+      console.error('Hesaplar kaydedilemedi:', err);
+      Alert.alert('Hata', 'Hesap değişiklikleri kaydedilemedi.');
+    });
+  }, [sonKayit]);
 
   const deger = useMemo<ProfilContextDegeri | null>(() => {
     if (kayit === null) return null;
 
     const aktifProfil =
-      kayit.profiller.find((p) => p.id === kayit.aktifProfilId) ??
-      kayit.profiller[0];
-    const dolaplar = kayit.dolaplar
-      .filter((d) => d.profilId === aktifProfil.id)
-      .sort((a, b) => a.olusturmaTarihi.localeCompare(b.olusturmaTarihi));
+      kayit.profiller.find((p) => p.id === kayit.aktifProfilId) ?? kayit.profiller[0];
+    const dolaplar = profilinDolaplari(kayit, aktifProfil.id);
     const varsayilan = varsayilanDolap(kayit, aktifProfil.id);
+    const gecerliFiltre: DolapFiltresi =
+      dolapFiltresi === 'tumu' || dolaplar.some((d) => d.id === dolapFiltresi) ? dolapFiltresi : 'tumu';
+
+    const oturumuBaslat = async (profilId: string, hatirla: boolean) => {
+      // Önceki hesabın bekleyen yazmaları bitsin.
+      await kuyruguBekle();
+      let guncel: ProfilKaydi | null = null;
+      await guncelle((o) => {
+        guncel = { ...o, aktifProfilId: profilId, hatirlananProfilId: hatirla ? profilId : undefined };
+        return guncel;
+      });
+      const sonuc = guncel as ProfilKaydi | null;
+      const profil = sonuc?.profiller.find((p) => p.id === profilId);
+      if (sonuc && profil) setDolapFiltresiState(baslangicDolabi(sonuc, profil));
+      setDolapSecildi(false);
+      setOturumAcik(true);
+    };
+
+    const dolapSec = (dolapId: DolapFiltresi) => {
+      setDolapFiltresiState(dolapId);
+      setDolapSecildi(true);
+      void guncelle((o) => ({
+        ...o,
+        profiller: o.profiller.map((p) => (p.id === aktifProfil.id ? { ...p, sonDolapId: dolapId } : p)),
+      }));
+    };
 
     return {
-      kayit,
       aktifProfil,
       profiller: kayit.profiller,
       dolaplar,
       varsayilanDolapId: varsayilan?.id ?? '',
-      dolapFiltresi:
-        dolapFiltresi === 'tumu' || dolaplar.some((d) => d.id === dolapFiltresi)
-          ? dolapFiltresi
-          : 'tumu',
-      setDolapFiltresi,
 
-      profilSec: async (profilId) => {
-        if (profilId === kayit.aktifProfilId) return;
-        // Önce mevcut profilin yazmaları bitsin.
-        await kayitKuyrugu.current.catch(() => {});
-        setDolapFiltresi('tumu');
-        await guncelle((o) => ({ ...o, aktifProfilId: profilId }));
+      oturumAcik,
+      dolapSecildi,
+
+      girisYap: async (profilId, pin, hatirla) => {
+        const profil = kayit.profiller.find((p) => p.id === profilId);
+        if (!profil) return { basarili: false, hata: 'Hesap bulunamadı.' };
+        if (profil.pin && !pinDogrula(pin, profil.pin)) {
+          return { basarili: false, hata: 'PIN hatalı. Tekrar dene.' };
+        }
+        await oturumuBaslat(profilId, hatirla);
+        return { basarili: true };
       },
 
-      profilEkle: async (ad) => {
-        const renk =
-          PROFIL_RENKLERI[kayit.profiller.length % PROFIL_RENKLERI.length];
-        const profil = yeniProfil(ad, renk);
-        const dolap = yeniDolap(profil.id, 'Buzdolabım', 'buzdolabi');
+      hesapOlustur: async (ad, pin, hatirla) => {
+        const temizAd = ad.trim();
+        if (!temizAd) return { basarili: false, hata: 'Adını yaz.' };
+        if (kayit.profiller.some((p) => adAyni(p.ad, temizAd))) {
+          return { basarili: false, hata: 'Bu adla bir hesap zaten var.' };
+        }
+        if (!pinGecerliMi(pin)) return { basarili: false, hata: 'PIN 4-6 haneli rakam olmalı.' };
+        const renk = PROFIL_RENKLERI[kayit.profiller.length % PROFIL_RENKLERI.length];
+        const profil: Profil = { ...yeniProfil(temizAd, renk), pin: pinOzetiOlustur(pin) };
+        const dolap = yeniDolap(profil.id, 'Mutfak dolabı', 'buzdolabi');
         await guncelle((o) => ({
           ...o,
           profiller: [...o.profiller, profil],
           dolaplar: [...o.dolaplar, dolap],
         }));
-        return profil;
+        await oturumuBaslat(profil.id, hatirla);
+        return { basarili: true };
       },
 
-      profilGuncelle: (profilId, ad, renk) => {
+      cikisYap: async () => {
+        await kuyruguBekle();
+        await guncelle((o) => ({ ...o, hatirlananProfilId: undefined }));
+        setDolapSecildi(false);
+        setOturumAcik(false);
+      },
+
+      dolapFiltresi: gecerliFiltre,
+      aktifDolap: dolaplar.find((d) => d.id === gecerliFiltre) ?? null,
+      dolapSec,
+      setDolapFiltresi: dolapSec,
+      dolapSecimineDon: () => setDolapSecildi(false),
+
+      profilGuncelle: (ad, renk) => {
+        const temizAd = ad.trim();
+        if (!temizAd) return;
         void guncelle((o) => ({
           ...o,
-          profiller: o.profiller.map((p) =>
-            p.id === profilId ? { ...p, ad, renk } : p
-          ),
+          profiller: o.profiller.map((p) => (p.id === aktifProfil.id ? { ...p, ad: temizAd, renk } : p)),
         }));
       },
 
-      // Aktif olmayan profili ve kayıtlarını siler.
-      profilSil: async (profilId) => {
-        const profil = kayit.profiller.find((p) => p.id === profilId);
-        if (!profil || profilId === kayit.aktifProfilId) return;
-        if (kayit.profiller.length <= 1) return;
+      pinDegistir: (mevcutPin, yeniPin) => {
+        if (aktifProfil.pin && !pinDogrula(mevcutPin, aktifProfil.pin)) {
+          return { basarili: false, hata: 'Mevcut PIN hatalı.' };
+        }
+        if (yeniPin !== null && !pinGecerliMi(yeniPin)) {
+          return { basarili: false, hata: 'Yeni PIN 4-6 haneli rakam olmalı.' };
+        }
+        const pin = yeniPin === null ? undefined : pinOzetiOlustur(yeniPin);
+        void guncelle((o) => ({
+          ...o,
+          profiller: o.profiller.map((p) => (p.id === aktifProfil.id ? { ...p, pin } : p)),
+        }));
+        return { basarili: true };
+      },
+
+      // Oturumu açık hesabı ve kayıtlarını siler, sonra girişe döner.
+      hesabiSil: async () => {
+        if (kayit.profiller.length <= 1) {
+          return { basarili: false, hata: 'Son hesap silinemez. Önce başka bir hesap oluştur.' };
+        }
+        const silinen = aktifProfil;
+        const kalan = kayit.profiller.find((p) => p.id !== silinen.id);
+        await kuyruguBekle();
+        setOturumAcik(false);
+        setDolapSecildi(false);
         await guncelle((o) => ({
           ...o,
-          profiller: o.profiller.filter((p) => p.id !== profilId),
-          dolaplar: o.dolaplar.filter((d) => d.profilId !== profilId),
+          aktifProfilId: kalan?.id ?? o.aktifProfilId,
+          hatirlananProfilId: undefined,
+          profiller: o.profiller.filter((p) => p.id !== silinen.id),
+          dolaplar: o.dolaplar.filter((d) => d.profilId !== silinen.id),
         }));
-        kayitKuyrugu.current = kayitKuyrugu.current
-          .catch(() => {})
-          .then(async () => {
-            await Storage.removeItem(profil.veriAnahtari);
-            await Storage.removeItem(profil.alisverisAnahtari);
-          });
-        await kayitKuyrugu.current.catch((err) => {
-          console.error('Profil verisi silinemedi:', err);
+        await kuyrugaEkle(async () => {
+          await Storage.removeItem(silinen.veriAnahtari);
+          await Storage.removeItem(silinen.alisverisAnahtari);
+        }).catch((err) => {
+          console.error('Hesap verisi silinemedi:', err);
         });
+        return { basarili: true };
       },
 
       dolapEkle: (ad, tur) => {
-        const dolap = yeniDolap(aktifProfil.id, ad, tur);
+        const dolap = yeniDolap(aktifProfil.id, ad.trim(), tur);
         void guncelle((o) => ({ ...o, dolaplar: [...o.dolaplar, dolap] }));
         return dolap;
       },
@@ -187,20 +300,15 @@ export function ProfilProvider({ children }: PropsWithChildren) {
       dolapGuncelle: (dolapId, ad, tur) => {
         void guncelle((o) => ({
           ...o,
-          dolaplar: o.dolaplar.map((d) =>
-            d.id === dolapId ? { ...d, ad, tur } : d
-          ),
+          dolaplar: o.dolaplar.map((d) => (d.id === dolapId ? { ...d, ad: ad.trim(), tur } : d)),
         }));
       },
 
-      // Son dolap silinemez. Silinen dolaptaki ürünler
-      // otomatik olarak varsayılan dolapta görünür.
+      // Son dolap silinemez. Silinen dolaptaki ürünler varsayılan dolapta görünür.
       dolapSil: (dolapId) => {
         if (dolaplar.length <= 1) return;
-        void guncelle((o) => ({
-          ...o,
-          dolaplar: o.dolaplar.filter((d) => d.id !== dolapId),
-        }));
+        if (gecerliFiltre === dolapId) setDolapFiltresiState('tumu');
+        void guncelle((o) => ({ ...o, dolaplar: o.dolaplar.filter((d) => d.id !== dolapId) }));
       },
 
       dolaplariIceAktar: async (liste) => {
@@ -216,31 +324,25 @@ export function ProfilProvider({ children }: PropsWithChildren) {
               // Mevcut varsayılan dolap değişmesin diye sona eklenir.
               olusturmaTarihi: new Date(Date.now() + i).toISOString(),
             }));
-          return eklenecek.length === 0
-            ? o
-            : { ...o, dolaplar: [...o.dolaplar, ...eklenecek] };
+          return eklenecek.length === 0 ? o : { ...o, dolaplar: [...o.dolaplar, ...eklenecek] };
         });
       },
     };
-  }, [kayit, dolapFiltresi, guncelle]);
+  }, [kayit, dolapFiltresi, oturumAcik, dolapSecildi, guncelle]);
 
   if (hata) {
-    // Profil kaydı okunamazsa hiçbir veriye yazmadan uyar.
+    // Hesap kaydı okunamazsa hiçbir veriye yazmadan uyar.
     return (
       <View style={stiller.hata}>
-        <Text style={stiller.hataBaslik}>Profiller okunamadı</Text>
-        <Text style={stiller.hataMetin}>
-          Kayıtlı verilerine dokunulmadı. Uygulamayı kapatıp yeniden aç.
-        </Text>
+        <Text style={stiller.hataBaslik}>Hesaplar okunamadı</Text>
+        <Text style={stiller.hataMetin}>Kayıtlı verilerine dokunulmadı. Uygulamayı kapatıp yeniden aç.</Text>
       </View>
     );
   }
 
   if (deger === null) return null;
 
-  return (
-    <ProfilContext.Provider value={deger}>{children}</ProfilContext.Provider>
-  );
+  return <ProfilContext.Provider value={deger}>{children}</ProfilContext.Provider>;
 }
 
 export function useProfil() {
@@ -254,5 +356,5 @@ export function useProfil() {
 const stiller = StyleSheet.create({
   hata: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#F7F6F0' },
   hataBaslik: { fontSize: 18, fontWeight: '700', color: '#202A24', marginBottom: 8 },
-  hataMetin: { fontSize: 15, color: '#4A5A50', textAlign: 'center' },
+  hataMetin: { fontSize: 15, color: '#5F6E65', textAlign: 'center' },
 });

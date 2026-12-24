@@ -12,6 +12,7 @@ import { Basilabilir, BosDurum, Buton, Cip, CipSirasi, Giris, GirdiAlani, IkonBu
 import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
 import { bosluk, kose, renk, tazelikRenkleri, tazelikTuru, yazi } from '@/tasarim/tema';
 import { gunSonrasi, HIZLI_TARIHLER, miktarAdimla, tarihMaskesi, tarihOnizleme } from '@/utils/form-yardimcilari';
+import { dolapIkonAdi } from '@/utils/profil-modeli';
 import { BIRIMLER, KATEGORILER, kalanGun, miktariDuzenle, tarihiDuzenle } from '@/utils/urun-veri-modeli';
 
 export default function UrunEkleEkrani() {
@@ -198,6 +199,27 @@ export default function UrunEkleEkrani() {
               </Animated.View>
             )}
           </Giris>
+
+          {/* Dolap (birden fazla dolap varsa) */}
+          {c.dolaplar.length > 1 && (
+            <Giris sira={2} style={styles.bolum}>
+              <Text style={styles.soru}>Hangi dolaba?</Text>
+              <CipSirasi>
+                {c.dolaplar.map((d) => {
+                  const seciliDolap = duzenlemeModu ? c.duzenlemeDolapId : c.eklenecekDolapId;
+                  return (
+                    <Cip
+                      key={d.id}
+                      etiket={d.ad}
+                      ikon={dolapIkonAdi(d.tur)}
+                      secili={seciliDolap === d.id}
+                      onPress={() => (duzenlemeModu ? c.setDuzenlemeDolapId(d.id) : c.setSecilenDolapId(d.id))}
+                    />
+                  );
+                })}
+              </CipSirasi>
+            </Giris>
+          )}
 
           {/* Kategori */}
           <Giris sira={2} style={styles.bolum}>

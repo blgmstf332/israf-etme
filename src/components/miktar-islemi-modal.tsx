@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -52,16 +52,17 @@ export function MiktarIslemiModal({
     useState<IsrafNedeni | null>(null);
   const [hata, setHata] = useState('');
 
-  // Pencere açıldığında alanları sıfırla.
-  useEffect(() => {
+  // Pencere açıldığında alanları sıfırla (render sırasında, efekt olmadan).
+  const pencereAnahtari = urun && islem ? `${urun.id}|${urun.miktar}|${islem}` : null;
+  const [oncekiAnahtar, setOncekiAnahtar] = useState<string | null>(null);
+  if (pencereAnahtari !== oncekiAnahtar) {
+    setOncekiAnahtar(pencereAnahtari);
     if (urun && islem) {
-      setMiktarMetni(
-        String(urun.miktar).replace('.', ',')
-      );
+      setMiktarMetni(String(urun.miktar).replace('.', ','));
       setSecilenNeden(null);
       setHata('');
     }
-  }, [urun?.id, urun?.miktar, islem]);
+  }
 
   const israfMi = islem === 'israf';
   const insets = useSafeAreaInsets();

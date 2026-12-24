@@ -15,7 +15,6 @@ import { Ikon } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 
 const TERCIH_KEY = 'israfetme_bildirim_aktif_v1';
-const KANAL_ID = 'israfetme-son-tarih';
 
 // 3 gün önce, 1 gün önce ve son gün
 const HATIRLATMA_GUNLERI = [3, 1, 0] as const;

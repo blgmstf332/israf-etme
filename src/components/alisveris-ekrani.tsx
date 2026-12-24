@@ -257,7 +257,7 @@ export function AlisverisEkrani({
         'Alışveriş listesindeki değişiklik kaydedilemedi.'
       );
     });
-  }, [liste, yuklendi]);
+  }, [depoAnahtari, liste, yuklendi]);
 
   // Alışveriş listesine yeni ürün ekle.
   const urunEkle = () => {

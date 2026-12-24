@@ -2,6 +2,7 @@
 // Sunucu yok: tüm kayıtlar telefondaki kv-store içinde kalır.
 import Storage from 'expo-sqlite/kv-store';
 
+import type { PinOzeti } from '@/utils/sifreleme';
 import { ESKI_STORAGE_KEY, STORAGE_KEY, yeniId } from '@/utils/urun-veri-modeli';
 
 export const PROFIL_STORAGE_KEY = 'israfetme_profiller_v1';
@@ -36,6 +37,10 @@ export type Profil = {
   olusturmaTarihi: string;
   veriAnahtari: string;
   alisverisAnahtari: string;
+  // Giriş PIN'inin tuzlu özeti. Yoksa hesap PIN'siz açılır.
+  pin?: PinOzeti;
+  // Girişten sonra en son seçilen dolap ('tumu' = tüm dolaplar).
+  sonDolapId?: string;
 };
 
 export type Dolap = {
@@ -51,6 +56,8 @@ export type ProfilKaydi = {
   aktifProfilId: string;
   profiller: Profil[];
   dolaplar: Dolap[];
+  // "Beni hatırla" seçiliyse uygulama bu hesapla açılır.
+  hatirlananProfilId?: string;
 };
 
 export const PROFIL_ADI_SINIRI = 24;
@@ -58,6 +65,11 @@ export const DOLAP_ADI_SINIRI = 24;
 
 export function dolapIkonu(tur: DolapTuru): string {
   return DOLAP_TURLERI.find((t) => t.value === tur)?.ikon ?? '📦';
+}
+
+// Tasarım sistemindeki ikon adı (src/tasarim/ikon.tsx).
+export function dolapIkonAdi(tur: DolapTuru): 'buzdolabi' | 'dondurucu' | 'kiler' | 'kutu' {
+  return tur === 'diger' ? 'kutu' : tur;
 }
 
 // Yeni profillerin kendi anahtarları olur.
@@ -107,7 +119,7 @@ export function varsayilanDolap(
 // Ürünün hangi dolapta olduğunu bulur.
 export function urununDolapId(
   urun: { dolapId?: string },
-  profilDolaplari: Dolap[],
+  profilDolaplari: Pick<Dolap, 'id'>[],
   varsayilanDolapId: string | undefined
 ): string | undefined {
   if (
@@ -121,6 +133,12 @@ export function urununDolapId(
 
 function metinMi(deger: unknown): deger is string {
   return typeof deger === 'string' && deger.length > 0;
+}
+
+function pinOku(deger: unknown): PinOzeti | undefined {
+  if (typeof deger !== 'object' || deger === null) return undefined;
+  const k = deger as Record<string, unknown>;
+  return metinMi(k.tuz) && metinMi(k.ozet) ? { tuz: k.tuz, ozet: k.ozet } : undefined;
 }
 
 // Kayıtlı profil verisini doğrular.
@@ -148,6 +166,8 @@ export function profilKaydiniDuzenle(veri: unknown): ProfilKaydi {
       olusturmaTarihi: metinMi(k.olusturmaTarihi) ? k.olusturmaTarihi : new Date(0).toISOString(),
       veriAnahtari: k.veriAnahtari,
       alisverisAnahtari: k.alisverisAnahtari,
+      pin: pinOku(k.pin),
+      sonDolapId: metinMi(k.sonDolapId) ? k.sonDolapId : undefined,
     };
   });
 
@@ -175,7 +195,16 @@ export function profilKaydiniDuzenle(veri: unknown): ProfilKaydi {
       ? n.aktifProfilId
       : profiller[0].id;
 
-  const kayit: ProfilKaydi = { surum: 1, aktifProfilId, profiller, dolaplar };
+  const kayit: ProfilKaydi = {
+    surum: 1,
+    aktifProfilId,
+    profiller,
+    dolaplar,
+    hatirlananProfilId:
+      metinMi(n.hatirlananProfilId) && profilIdleri.has(n.hatirlananProfilId)
+        ? n.hatirlananProfilId
+        : undefined,
+  };
 
   // Her profilin en az bir dolabı olsun.
   for (const profil of profiller) {

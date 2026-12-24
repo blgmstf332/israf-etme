@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -19,9 +19,9 @@ export function KarsilamaEkrani() {
   const [gorunsun, setGorunsun] = useState(true);
 
   // Animasyon değişkenleri
-  const saydamlik = useRef(new Animated.Value(1)).current;
-  const kuculme = useRef(new Animated.Value(1)).current;
-  const kayma = useRef(new Animated.Value(0)).current;
+  const [saydamlik] = useState(() => new Animated.Value(1));
+  const [kuculme] = useState(() => new Animated.Value(1));
+  const [kayma] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!gorunsun) return;

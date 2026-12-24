@@ -42,7 +42,10 @@ export function GecmisIcerik({ c }: { c: Controller }) {
     satinAlmalar,
     tuketilenSayisi,
     israfSayisi,
+    gecmisKaydiSil,
+    gecmisiTemizle,
   } = c;
+  const filtreVar = filtrelenmisGecmis.length !== gecmis.length;
 
   return (
     <>
@@ -197,7 +200,14 @@ export function GecmisIcerik({ c }: { c: Controller }) {
                           </Text>
                         )}
                       </View>
-                      <Ikon ad="ileri" boyut={18} renk={renk.metinSoluk} />
+                      <IkonButon
+                        ikon="sil"
+                        etiket={`${kayit.ad} kaydını sil`}
+                        onPress={() => gecmisKaydiSil(kayit.kayitId)}
+                        boyut={36}
+                        zemin={renk.yuzeyIkincil}
+                        ikonRengi={renk.metinIkincil}
+                      />
                     </Basilabilir>
                   </Animated.View>
                 );
@@ -220,6 +230,14 @@ export function GecmisIcerik({ c }: { c: Controller }) {
               onPress={() => {
                 void gecmisiCsvPaylas();
               }}
+            />
+          )}
+          {filtrelenmisGecmis.length > 0 && (
+            <Buton
+              tur="tehlike"
+              ikon="sil"
+              baslik={filtreVar ? `Listelenen ${filtrelenmisGecmis.length} kaydı sil` : 'Tüm geçmişi sil'}
+              onPress={gecmisiTemizle}
             />
           )}
         </>

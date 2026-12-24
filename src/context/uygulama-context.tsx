@@ -37,6 +37,17 @@ export const kayitKuyrugu: { current: Promise<void> } = {
   current: Promise.resolve(),
 };
 
+// Kuyruktaki bütün yazmaların bitmesini bekler (hatalar yutulur).
+export function kuyruguBekle(): Promise<void> {
+  return kayitKuyrugu.current.catch(() => {});
+}
+
+// Kuyruğa yeni bir yazma işi ekler ve o işin sözünü döndürür.
+export function kuyrugaEkle(is: () => Promise<void>): Promise<void> {
+  kayitKuyrugu.current = kayitKuyrugu.current.catch(() => {}).then(is);
+  return kayitKuyrugu.current;
+}
+
 type Props = PropsWithChildren<{
   // Aktif profilin stok ve geçmiş anahtarı.
   veriAnahtari?: string;

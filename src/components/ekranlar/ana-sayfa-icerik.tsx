@@ -5,6 +5,9 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInRight } from 'react-native-reanimated';
 
 import { BildirimYoneticisi } from '@/components/bildirim-yoneticisi';
+import { DolapGecisi } from '@/components/dolap-gecisi';
+import { useProfil } from '@/context/profil-context';
+import { useUygulama } from '@/context/uygulama-context';
 import { KategoriKutusu } from '@/components/urun-karti';
 import type { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import {
@@ -42,6 +45,17 @@ function selamlama(saat: number): string {
 export function AnaSayfaIcerik({ c }: { c: Controller }) {
   const router = useRouter();
   const { urunler, gecmis, satinAlmalar, yuklendi } = c;
+  const { aktifProfil, profiller } = useProfil();
+  const { veriler } = useUygulama();
+  // Bildirimler seçili dolaptan bağımsız olarak hesabın bütün ürünlerini kapsar.
+  const cokluHesap = profiller.length > 1;
+  const digerKaynaklar = useMemo(
+    () =>
+      profiller
+        .filter((p) => p.id !== aktifProfil.id)
+        .map((p) => ({ etiket: p.ad, veriAnahtari: p.veriAnahtari })),
+    [profiller, aktifProfil.id]
+  );
 
   const ozet = useMemo(() => {
     const durumlar = urunler.map((urun) => ({ urun, gun: kalanGun(urun.sonTarih) }));
@@ -95,9 +109,12 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
       <Giris sira={0} style={styles.ust}>
         <View style={styles.esnek}>
           <Text style={styles.tarih}>{tarihMetni}</Text>
-          <Text style={styles.selam} accessibilityRole="header">
-            {selamlama(simdi.getHours())}
+          <Text style={styles.selam} accessibilityRole="header" numberOfLines={1}>
+            {selamlama(simdi.getHours())}, {aktifProfil.ad.split(' ')[0]}
           </Text>
+          <View style={styles.dolapHap}>
+            <DolapGecisi />
+          </View>
         </View>
         <IkonButon ikon="koc" etiket="İsraf Koçu" onPress={() => router.push('/israf-kocu')} />
         <IkonButon ikon="sepet" etiket="Alışveriş listem" onPress={() => router.push('/alisveris')} />
@@ -298,7 +315,12 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
       </Giris>
 
       <Giris sira={8}>
-        <BildirimYoneticisi urunler={urunler} yuklendi={yuklendi} />
+        <BildirimYoneticisi
+          urunler={veriler.urunler}
+          yuklendi={yuklendi}
+          profilEtiketi={cokluHesap ? aktifProfil.ad : undefined}
+          digerKaynaklar={digerKaynaklar}
+        />
       </Giris>
     </>
   );
@@ -351,6 +373,7 @@ function AySayisi({
 const styles = StyleSheet.create({
   esnek: { flex: 1 },
   ust: { flexDirection: 'row', alignItems: 'center', gap: bosluk.xs, marginTop: bosluk.xs },
+  dolapHap: { marginTop: bosluk.xs },
   tarih: { ...yazi.kucuk, color: renk.metinIkincil, textTransform: 'capitalize' },
   selam: { ...yazi.baslik1, color: renk.metin },
 

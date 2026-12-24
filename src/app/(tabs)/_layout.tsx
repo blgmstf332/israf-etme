@@ -1,13 +1,13 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
-import { useUygulama } from '@/context/uygulama-context';
+import { useAktifDolap } from '@/hooks/use-aktif-dolap';
 import { renk } from '@/tasarim/tema';
 import { kalanGun } from '@/utils/urun-veri-modeli';
 
 export default function TabLayout() {
-  const { veriler } = useUygulama();
+  const { urunler } = useAktifDolap();
   // Stok sekmesinde süresi geçmiş veya 3 gün içinde dolacak ürün sayısını rozet olarak göster.
-  const acil = veriler.urunler.filter((u) => {
+  const acil = urunler.filter((u) => {
     const gun = kalanGun(u.sonTarih);
     return gun !== null && gun <= 3;
   }).length;

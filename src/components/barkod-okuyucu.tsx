@@ -39,12 +39,18 @@ export function BarkodOkuyucu({
   // Aynı barkodun art arda okunmasını engeller.
   const kilit = useRef(false);
 
-  useEffect(() => {
+  // Pencere her açıldığında alanları sıfırla (render sırasında, efekt olmadan).
+  const [oncekiGorunur, setOncekiGorunur] = useState(visible);
+  if (visible !== oncekiGorunur) {
+    setOncekiGorunur(visible);
     if (visible) {
-      kilit.current = false;
       setElleBarkod('');
       setHata('');
     }
+  }
+
+  useEffect(() => {
+    if (visible) kilit.current = false;
   }, [visible]);
 
   const barkoduGonder = (deger: string) => {

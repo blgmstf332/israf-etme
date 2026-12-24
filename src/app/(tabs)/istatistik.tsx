@@ -150,7 +150,7 @@ export default function IstatistikSayfasi() {
               })}
             </View>
             <Text style={styles.heroNot}>
-              Her yaprak işlemlerinin %5'i. Oran işlem sayısına göredir; farklı birimler toplanmaz.
+              {"Her yaprak işlemlerinin %5'i. Oran işlem sayısına göredir; farklı birimler toplanmaz."}
             </Text>
           </Giris>
 

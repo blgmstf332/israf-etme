@@ -405,8 +405,8 @@ export function Sayac({
   const onceki = useRef(azalt ? deger : 0);
 
   useEffect(() => {
+    // Animasyon azaltma açıksa değer doğrudan gösterilir (aşağıdaki render).
     if (azalt) {
-      setGosterilen(deger);
       onceki.current = deger;
       return;
     }
@@ -428,7 +428,7 @@ export function Sayac({
   return (
     <Text style={style} accessibilityLabel={`${onEk}${deger}${sonEk}`}>
       {onEk}
-      {gosterilen}
+      {azalt ? deger : gosterilen}
       {sonEk}
     </Text>
   );
