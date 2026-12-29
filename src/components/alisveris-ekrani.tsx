@@ -33,7 +33,7 @@ import {
 import { Ikon, KATEGORI_IKONLARI } from '@/tasarim/ikon';
 import { bosluk, golge, kose, renk, yazi } from '@/tasarim/tema';
 import { listeyiDuzenle, type AlisverisUrunu } from '@/utils/alisveris-modeli';
-import { gunSonrasi, HIZLI_TARIHLER, tahminiTarih, tarihMaskesi } from '@/utils/form-yardimcilari';
+import { gunSonrasi, HIZLI_TARIHLER, hizliTuketUyarisi, tahminiTarih, tarihMaskesi } from '@/utils/form-yardimcilari';
 import {
     BIRIMLER,
     KATEGORILER,
@@ -328,7 +328,9 @@ export function AlisverisEkrani({
 
       Alert.alert(
         'Stoğa eklendi',
-        `${urun.ad} stok listene aktarıldı.`
+        [`${urun.ad} stok listene aktarıldı.`, hizliTuketUyarisi(duzenliTarih, tarihTahmini)]
+          .filter(Boolean)
+          .join('\n\n')
       );
     } catch (hata) {
       aktarilanIdler.current.delete(urun.id);

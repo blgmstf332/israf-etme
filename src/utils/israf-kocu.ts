@@ -91,6 +91,8 @@ export type KocSonucu = {
   /** Kişisel içgörülerin açılması için kalan kayıt (0 ise açık) */
   acilmayaKalan: number;
   onceTuket: OnceTuketOgesi[];
+  /** Tarihi geçmiş ürünler; tüketim önerilmez */
+  tarihiGecenler: OnceTuketOgesi[];
   urunUyarilari: UrunUyarisi[];
   alisverisUyarilari: UrunUyarisi[];
   kategoriIcgoruleri: KategoriIcgorusu[];
@@ -259,22 +261,24 @@ export function israfKocuHesapla(girdi: KocGirdisi): KocSonucu {
 
   const urunUyariHaritasi = urunUyarilariniHesapla(gecmis);
 
-  // 1) Önce bunu tüket (geçmiş gerektirmez)
-  const onceTuket: OnceTuketOgesi[] = [];
+  // 1) Önce bunu tüket (geçmiş gerektirmez). Tarihi geçenler ayrı listelenir.
+  const yakinlar: OnceTuketOgesi[] = [];
   for (const urun of urunler) {
     const gun = kalanGun(urun.sonTarih);
     if (gun === null || gun > KOC_ESIKLERI.onceTuketGun) continue;
     const uyari = urunUyariHaritasi.get(urunAnahtari(urun.ad));
-    onceTuket.push({
+    yakinlar.push({
       urun,
       kalanGun: gun,
       gecmisUyarisi: uyari ? uyari.gerekce : null,
     });
   }
-  onceTuket.sort((a, b) => {
+  yakinlar.sort((a, b) => {
     if (a.kalanGun !== b.kalanGun) return a.kalanGun - b.kalanGun;
     return Number(b.gecmisUyarisi !== null) - Number(a.gecmisUyarisi !== null);
   });
+  const onceTuket = yakinlar.filter((o) => o.kalanGun >= 0);
+  const tarihiGecenler = yakinlar.filter((o) => o.kalanGun < 0);
 
   // 2) Ürün uyarıları (en çok israf edilen önce)
   const urunUyarilari = [...urunUyariHaritasi.values()].sort(
@@ -371,6 +375,7 @@ export function israfKocuHesapla(girdi: KocGirdisi): KocSonucu {
     toplamKayit,
     acilmayaKalan: Math.max(0, KOC_ESIKLERI.minToplamKayit - toplamKayit),
     onceTuket,
+    tarihiGecenler,
     urunUyarilari,
     alisverisUyarilari,
     kategoriIcgoruleri,

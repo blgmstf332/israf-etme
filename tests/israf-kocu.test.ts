@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { israfKocuHesapla, kocKartMesajlari } from '@/utils/israf-kocu';
-import type { GecmisKaydi, IsrafNedeni } from '@/utils/urun-veri-modeli';
+import { gunSonrasi } from '@/utils/form-yardimcilari';
+import { tarihiDuzenle, type GecmisKaydi, type IsrafNedeni } from '@/utils/urun-veri-modeli';
 
 const simdi = new Date('2026-12-24T12:00:00');
 
@@ -48,4 +49,23 @@ test('eski israf örüntüsü ana sayfa kartında gösterilmez', () => {
 test('az kayıtta kalan kayıt sayısı, israfsız kayıtta olumlu mesaj gösterilir', () => {
   assert.match(mesajlar(kayitlar('Çikolata', 3, 1, 'bozulma'))[0], /2 tüketim veya israf kaydı daha/);
   assert.deepEqual(mesajlar(kayitlar('Süt', 6, 1)), ['Kayıtlarında tekrarlayan bir israf örüntüsü görünmüyor.']);
+});
+
+test('tarihi geçen ürün "önce bunu tüket" listesine girmez, ayrı listelenir', () => {
+  const urun = (ad: string, gun: number) => ({
+    id: ad,
+    ad,
+    sonTarih: tarihiDuzenle(gunSonrasi(gun)) as string,
+    kategori: 'Diğer' as const,
+    miktar: 1,
+    birim: 'Adet' as const,
+  });
+  const koc = israfKocuHesapla({
+    urunler: [urun('Süt', 0), urun('Salatalık', -9), urun('Yoğurt', 3), urun('Pirinç', 60)],
+    gecmis: [],
+    satinAlmalar: [],
+    alisverisAdlari: [],
+  });
+  assert.deepEqual(koc.onceTuket.map((o) => o.urun.ad), ['Süt', 'Yoğurt']);
+  assert.deepEqual(koc.tarihiGecenler.map((o) => o.urun.ad), ['Salatalık']);
 });
