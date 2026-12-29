@@ -1,6 +1,7 @@
 import { useProfil } from '@/context/profil-context';
 import { useUygulama } from '@/context/uygulama-context';
-import { israfKocuHesapla, KOC_ESIKLERI, type AylikOzet } from '@/utils/israf-kocu';
+import { TARIHI_GECEN_NOTU } from '@/utils/form-yardimcilari';
+import { israfKocuHesapla, KOC_ESIKLERI, type AylikOzet, type OnceTuketOgesi } from '@/utils/israf-kocu';
 import { miktariGoster } from '@/utils/urun-veri-modeli';
 import { useRouter } from 'expo-router';
 import Storage from 'expo-sqlite/kv-store';
@@ -69,6 +70,32 @@ function Kart({
       </View>
       {children}
     </Giris>
+  );
+}
+
+function UrunSatiri({ oge }: { oge: OnceTuketOgesi }) {
+  const router = useRouter();
+  const { urun, kalanGun, gecmisUyarisi } = oge;
+  const r = tazelikRenkleri[tazelikTuru(kalanGun)];
+  return (
+    <Basilabilir
+      style={styles.satir}
+      olcek={0.985}
+      onPress={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}
+      accessibilityLabel={`${urun.ad}, ${kalanMetni(kalanGun)}. Detayları aç`}>
+      <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={40} />
+      <View style={styles.esnek}>
+        <Text style={styles.urunAdi}>{urun.ad}</Text>
+        <Text style={styles.kucuk}>
+          {miktariGoster(urun.miktar)} {urun.birim} · {urun.kategori}
+          {urun.tarihTahmini ? ' · tahmini tarih' : ''}
+        </Text>
+        {gecmisUyarisi && <Text style={styles.uyari}>{gecmisUyarisi}</Text>}
+      </View>
+      <View style={[styles.rozet, { backgroundColor: r.zemin }]}>
+        <Text style={[styles.rozetYazi, { color: r.metin }]}>{kalanMetni(kalanGun)}</Text>
+      </View>
+    </Basilabilir>
   );
 }
 
@@ -165,37 +192,23 @@ export default function IsrafKocuEkrani() {
         <BosDurum ikon="koc" baslik="Veriler yükleniyor…" />
       ) : (
         <>
+          {koc.tarihiGecenler.length > 0 && (
+            <Kart sira={1} baslik="Tarihi geçenler" ikon="uyari" ton="amber">
+              <Text style={styles.metin}>{TARIHI_GECEN_NOTU}</Text>
+              {koc.tarihiGecenler.map((o) => (
+                <UrunSatiri key={o.urun.id} oge={o} />
+              ))}
+            </Kart>
+          )}
+
           {/* Önce bunu tüket: geçmiş gerektirmez */}
           <Kart sira={1} baslik="Önce bunu tüket" ikon="kum" ton={koc.onceTuket.length > 0 ? 'amber' : 'nane'}>
             {koc.onceTuket.length === 0 ? (
               <Text style={styles.metin}>
-                Önümüzdeki {KOC_ESIKLERI.onceTuketGun} gün içinde süresi dolan ürünün yok. Harika!
+                Önümüzdeki {KOC_ESIKLERI.onceTuketGun} gün içinde süresi dolacak ürünün yok.{koc.tarihiGecenler.length === 0 ? ' Harika!' : ''}
               </Text>
             ) : (
-              koc.onceTuket.map((o) => {
-                const r = tazelikRenkleri[tazelikTuru(o.kalanGun)];
-                return (
-                  <Basilabilir
-                    key={o.urun.id}
-                    style={styles.satir}
-                    olcek={0.985}
-                    onPress={() => router.push({ pathname: '/urun/[id]', params: { id: o.urun.id } })}
-                    accessibilityLabel={`${o.urun.ad}, ${kalanMetni(o.kalanGun)}. Detayları aç`}>
-                    <UrunGorseli ad={o.urun.ad} kategori={o.urun.kategori} boyut={40} />
-                    <View style={styles.esnek}>
-                      <Text style={styles.urunAdi}>{o.urun.ad}</Text>
-                      <Text style={styles.kucuk}>
-                        {miktariGoster(o.urun.miktar)} {o.urun.birim} · {o.urun.kategori}
-                        {o.urun.tarihTahmini ? ' · tahmini tarih' : ''}
-                      </Text>
-                      {o.gecmisUyarisi && <Text style={styles.uyari}>{o.gecmisUyarisi}</Text>}
-                    </View>
-                    <View style={[styles.rozet, { backgroundColor: r.zemin }]}>
-                      <Text style={[styles.rozetYazi, { color: r.metin }]}>{kalanMetni(o.kalanGun)}</Text>
-                    </View>
-                  </Basilabilir>
-                );
-              })
+              koc.onceTuket.map((o) => <UrunSatiri key={o.urun.id} oge={o} />)
             )}
           </Kart>
 

@@ -61,6 +61,21 @@ export function gecmisTarihSorusu(iso: string): string | null {
   return `Bu ürünün tarihi ${-gun} gün önce geçmiş. Tarihi kontrol ettin mi?`;
 }
 
+// Tarihi geçmiş ürünlerin üstünde gösterilir. Yalnızca tavsiye edilen tarihi (TETT)
+// geçen ürün kontrol edilerek tüketilebilir; son tüketim tarihi geçen tüketilmez.
+export const TARIHI_GECEN_NOTU =
+  'Son tüketim tarihi geçtiyse tüketme, çöpe at. Ambalajda "tavsiye edilen tarih" yazıyorsa kontrol ederek tüket.';
+
+// Yeni eklenen ürünün tarihi çok yakınsa (en fazla 3 gün) gösterilecek uyarı. Değilse null.
+export function hizliTuketUyarisi(iso: string, tahmini = false): string | null {
+  const gun = kalanGun(iso);
+  if (gun === null || gun < 0 || gun > 3) return null;
+  const tarih = tahmini ? 'tahmini tarihi' : 'son tüketim tarihi';
+  const durum =
+    gun === 0 ? `Bu ürünün ${tarih} bugün.` : gun === 1 ? `Bu ürünün ${tarih} yarın.` : `Bu ürünün ${tarih}ne ${gun} gün kaldı.`;
+  return `${durum} Lütfen hızlı tüket.${tahmini ? ' Ambalajını da kontrol et.' : ''}`;
+}
+
 // Tarihi bilinmeyen ürünler için kategoriye göre varsayılan süre (gün).
 // Kaba bir tahmindir, ürünün güvenle yenebileceğini göstermez; ambalajdaki tarih esastır.
 export const ONERILEN_RAF_OMRU: Record<Kategori, number> = {

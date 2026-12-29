@@ -31,9 +31,10 @@ import {
   tazelikTuru,
   yazi,
 } from '@/tasarim/tema';
+import { TARIHI_GECEN_NOTU } from '@/utils/form-yardimcilari';
 import { israfKocuHesapla, kocKartMesajlari, KOC_ESIKLERI } from '@/utils/israf-kocu';
 import { selamlamaAdi } from '@/utils/profil-modeli';
-import { kalanGun, sonTarihMetni } from '@/utils/urun-veri-modeli';
+import { kalanGun, sonTarihMetni, type Urun } from '@/utils/urun-veri-modeli';
 
 type Controller = ReturnType<typeof useIsrafetmeController>;
 
@@ -42,6 +43,47 @@ function selamlama(saat: number): string {
   if (saat < 12) return 'Günaydın';
   if (saat < 18) return 'İyi günler';
   return 'İyi akşamlar';
+}
+
+// Yatay kayan ürün kartları (tarihi geçenler ve yaklaşanlar için ortak).
+function UrunSeridi({ liste }: { liste: { urun: Urun; gun: number | null }[] }) {
+  const router = useRouter();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.tasma}
+      contentContainerStyle={styles.acilListe}
+      decelerationRate="fast"
+      snapToInterval={164}>
+      {liste.map(({ urun, gun }, i) => {
+        const r = tazelikRenkleri[tazelikTuru(gun)];
+        return (
+          <Animated.View key={urun.id} entering={FadeIn.duration(240).delay(Math.min(i, 6) * 30)}>
+            <Basilabilir
+              onPress={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}
+              style={styles.acilKart}
+              accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}${urun.tarihTahmini ? ', tahmini tarih' : ''}. Detayları aç`}>
+              <View style={[styles.acilUst, { backgroundColor: r.zemin }]}>
+                <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
+                <Text style={[styles.acilGun, { color: r.metin }]}>
+                  {gun === null ? '–' : Math.abs(gun)}
+                  <Text style={styles.acilGunBirim}> gün</Text>
+                </Text>
+              </View>
+              <View style={styles.acilAlt}>
+                <Text style={styles.acilAd} numberOfLines={2}>
+                  {urun.ad}
+                </Text>
+                <TekSatir style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</TekSatir>
+                <TekSatir style={styles.acilTarih}>{sonTarihMetni(urun)}</TekSatir>
+              </View>
+            </Basilabilir>
+          </Animated.View>
+        );
+      })}
+    </ScrollView>
+  );
 }
 
 export function AnaSayfaIcerik({ c }: { c: Controller }) {
@@ -65,7 +107,11 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
     const yaklasan = durumlar.filter((d) => d.gun !== null && d.gun >= 0 && d.gun <= 3).length;
     const guvenli = durumlar.filter((d) => d.gun !== null && d.gun > 3).length;
     const acilListe = durumlar
-      .filter((d) => d.gun !== null && d.gun <= 3)
+      .filter((d) => d.gun !== null && d.gun >= 0 && d.gun <= 3)
+      .sort((a, b) => (a.gun ?? 0) - (b.gun ?? 0));
+    // Tarihi geçen ürün tüketilmesi önerilmeden ayrı gösterilir.
+    const gecenListe = durumlar
+      .filter((d) => d.gun !== null && d.gun < 0)
       .sort((a, b) => (a.gun ?? 0) - (b.gun ?? 0));
 
     // Bu ayki işlemler (işlem tarihine göre, yerel saat)
@@ -79,6 +125,7 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
       yaklasan,
       guvenli,
       acilListe,
+      gecenListe,
       oran: urunler.length > 0 ? Math.round((guvenli / urunler.length) * 100) : 0,
       ayTuketilen: buAy.filter((k) => k.islem === 'tuketildi').length,
       ayIsraf: buAy.filter((k) => k.islem === 'israf').length,
@@ -228,6 +275,24 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
         </Basilabilir>
       </Giris>
 
+      {/* Tarihi geçenler */}
+      {ozet.gecenListe.length > 0 && (
+        <>
+          <Giris sira={3} style={styles.gecenler}>
+            <BolumBasligi
+              baslik="Tarihi geçenler"
+              sayi={ozet.gecenListe.length}
+              eylem={{ etiket: 'Tümü', onPress: () => router.push('/stok') }}
+            />
+            <View style={styles.gecenNot}>
+              <Ikon ad="uyari" boyut={18} renk={renk.kirmiziKoyu} />
+              <Text style={styles.gecenNotYazi}>{TARIHI_GECEN_NOTU}</Text>
+            </View>
+          </Giris>
+          <UrunSeridi liste={ozet.gecenListe} />
+        </>
+      )}
+
       {/* Önce bunları tüket */}
       <Giris sira={3}>
         <BolumBasligi
@@ -244,44 +309,11 @@ export function AnaSayfaIcerik({ c }: { c: Controller }) {
           <Text style={styles.sakinYazi}>
             {urunler.length === 0
               ? 'Ürün ekledikçe son tüketim tarihi yaklaşanlar burada görünecek.'
-              : 'Önümüzdeki 3 günde süresi dolan ürün yok. Harika gidiyorsun!'}
+              : `Önümüzdeki 3 günde süresi dolacak ürün yok.${ozet.gecenListe.length === 0 ? ' Harika gidiyorsun!' : ''}`}
           </Text>
         </Giris>
       ) : (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.tasma}
-          contentContainerStyle={styles.acilListe}
-          decelerationRate="fast"
-          snapToInterval={164}>
-          {ozet.acilListe.map(({ urun, gun }, i) => {
-            const r = tazelikRenkleri[tazelikTuru(gun)];
-            return (
-              <Animated.View key={urun.id} entering={FadeIn.duration(240).delay(Math.min(i, 6) * 30)}>
-                <Basilabilir
-                  onPress={() => router.push({ pathname: '/urun/[id]', params: { id: urun.id } })}
-                  style={styles.acilKart}
-                  accessibilityLabel={`${urun.ad}, ${kalanGunMetni(gun)}${urun.tarihTahmini ? ', tahmini tarih' : ''}. Detayları aç`}>
-                  <View style={[styles.acilUst, { backgroundColor: r.zemin }]}>
-                    <UrunGorseli ad={urun.ad} kategori={urun.kategori} boyut={44} />
-                    <Text style={[styles.acilGun, { color: r.metin }]}>
-                      {gun === null ? '–' : Math.abs(gun)}
-                      <Text style={styles.acilGunBirim}> gün</Text>
-                    </Text>
-                  </View>
-                  <View style={styles.acilAlt}>
-                    <Text style={styles.acilAd} numberOfLines={2}>
-                      {urun.ad}
-                    </Text>
-                    <TekSatir style={[styles.acilDurum, { color: r.metin }]}>{kalanGunMetni(gun)}</TekSatir>
-                    <TekSatir style={styles.acilTarih}>{sonTarihMetni(urun)}</TekSatir>
-                  </View>
-                </Basilabilir>
-              </Animated.View>
-            );
-          })}
-        </ScrollView>
+        <UrunSeridi liste={ozet.acilListe} />
       )}
 
       {/* İsraf Koçu */}
@@ -521,6 +553,17 @@ const styles = StyleSheet.create({
   alisverisBaslik: { fontSize: 15, fontWeight: '700', color: renk.metin },
   alisverisYazi: { fontSize: 12, lineHeight: 17, color: renk.metinIkincil },
   kucukEylemYazi: { flex: 1, fontSize: 14, fontWeight: '700', color: renk.metin },
+
+  gecenler: { gap: bosluk.sm },
+  gecenNot: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: bosluk.xs,
+    backgroundColor: renk.kirmiziZemin,
+    borderRadius: kose.md,
+    padding: bosluk.sm,
+  },
+  gecenNotYazi: { flex: 1, fontSize: 13, lineHeight: 18, fontWeight: '600', color: renk.kirmiziKoyu },
 
   sakin: {
     flexDirection: 'row',

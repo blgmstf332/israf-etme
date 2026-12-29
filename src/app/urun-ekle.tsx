@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BarkodOkuyucu } from '@/components/barkod-okuyucu';
-import { gecmisTarihiOnayla, TarihBilinmiyor } from '@/components/tarih-bilinmiyor';
+import { gecmisTarihiOnayla, hizliTuketimiHatirlat, TarihBilinmiyor } from '@/components/tarih-bilinmiyor';
 import { UrunOnerileri } from '@/components/urun-onerileri';
 import { useIsrafetmeController } from '@/hooks/use-israfetme-controller';
 import { Basilabilir, BosDurum, Buton, Cip, CipSirasi, Giris, GirdiAlani, IkonButon, type GirdiReferansi } from '@/tasarim/bilesenler';
@@ -93,6 +93,7 @@ export default function UrunEkleEkrani() {
     setTimeout(() => {
       if (router.canGoBack()) router.back();
       else router.replace('/stok');
+      if (!duzenlemeModu && isoTarih !== null) hizliTuketimiHatirlat(isoTarih, f.tahmini);
     }, 950);
   };
 

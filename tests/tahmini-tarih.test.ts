@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { gecmisTarihSorusu, gunSonrasi, tahminiTarih } from '@/utils/form-yardimcilari';
+import { gecmisTarihSorusu, gunSonrasi, hizliTuketUyarisi, tahminiTarih } from '@/utils/form-yardimcilari';
 import { bildirimMetni, planlariOlustur } from '@/utils/hatirlatma-plani';
 import { israfKocuHesapla } from '@/utils/israf-kocu';
 import { sonTarihMetni, tarihiDuzenle, verileriDuzenle } from '@/utils/urun-veri-modeli';
@@ -17,6 +17,14 @@ test('yalnızca tarihi geçmiş ürün için soru sorulur', () => {
   assert.equal(gecmisTarihSorusu(iso(0)), null);
   assert.equal(gecmisTarihSorusu(iso(5)), null);
   assert.equal(gecmisTarihSorusu('gecersiz'), null);
+});
+
+test('hızlı tüket uyarısı yalnızca bugün ile 3 gün arasında verilir', () => {
+  assert.equal(hizliTuketUyarisi(iso(0)), 'Bu ürünün son tüketim tarihi bugün. Lütfen hızlı tüket.');
+  assert.equal(hizliTuketUyarisi(iso(1)), 'Bu ürünün son tüketim tarihi yarın. Lütfen hızlı tüket.');
+  assert.equal(hizliTuketUyarisi(iso(3)), 'Bu ürünün son tüketim tarihine 3 gün kaldı. Lütfen hızlı tüket.');
+  assert.match(hizliTuketUyarisi(iso(2), true) ?? '', /tahmini tarihine 2 gün kaldı.*Ambalajını/);
+  for (const tarih of [iso(-1), iso(4), 'gecersiz']) assert.equal(hizliTuketUyarisi(tarih), null);
 });
 
 test('bilinmeyen tarih kategoriye göre, verilen günden başlayarak tahmin edilir', () => {

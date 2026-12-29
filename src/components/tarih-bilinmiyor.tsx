@@ -5,7 +5,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Basilabilir } from '@/tasarim/bilesenler';
 import { Ikon } from '@/tasarim/ikon';
 import { kose, renk } from '@/tasarim/tema';
-import { gecmisTarihSorusu } from '@/utils/form-yardimcilari';
+import { gecmisTarihSorusu, hizliTuketUyarisi } from '@/utils/form-yardimcilari';
 import type { Kategori } from '@/utils/urun-veri-modeli';
 
 // Tarih geçmişse önce sorar, geçmemişse doğrudan ekler.
@@ -20,6 +20,12 @@ export function gecmisTarihiOnayla(iso: string, ekle: () => void, duzelt: () => 
     // Pencere kapanmadan odaklanılırsa Android klavyeyi açmaz.
     { text: 'Tarihi düzelt', isPreferred: true, onPress: () => setTimeout(duzelt, 250) },
   ]);
+}
+
+// Ürün eklendikten sonra, tarihi çok yakınsa hızlı tüketilmesini hatırlatır.
+export function hizliTuketimiHatirlat(iso: string, tahmini: boolean) {
+  const uyari = hizliTuketUyarisi(iso, tahmini);
+  if (uyari !== null) Alert.alert('Hızlı tüket', uyari, [{ text: 'Tamam' }]);
 }
 
 type Props = { secili: boolean; kategori: Kategori; onDegis: (secili: boolean) => void };
